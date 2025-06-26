@@ -8,6 +8,16 @@ const playerSize = 2;
 let keys = {};
 let gameStarted = false;
 
+// --- Audio Variables ---
+let creationAudioContext;
+let creationAudioBuffer;
+let creationAudioSource;
+let creationAudioGain;
+let creationAudioLoopTimeout;
+const creationAudioFadeInTime = 10;
+const creationAudioFadeOutTime = 15;
+const creationAudioDuration = 95;
+
 const manager = new THREE.LoadingManager();
 const textureLoader = new THREE.TextureLoader(manager);
 
@@ -33,6 +43,10 @@ manager.onError = (url) => {
 
 // --- Initialization ---
 function init(playerSpriteUrl) {
+    if (creationAudioContext) { // Stop creation music when game starts
+        stopCreationAudio();
+    }
+    
     document.getElementById('character-creation-screen').style.display = 'none';
     document.getElementById('game-container').style.display = 'block';
 
@@ -134,7 +148,67 @@ function onWindowResize() {
     renderer.setSize(window.innerWidth, window.innerHeight);
 }
 
-// --- Music Control ---
+// --- Menu Music Control ---
+async function setupCreationAudio() {
+    if (!creationAudioContext) {
+        creationAudioContext = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    if (!creationAudioBuffer) {
+        try {
+            const response = await fetch('legacy_of_the_first_light.ogg');
+            const arrayBuffer = await response.arrayBuffer();
+            creationAudioBuffer = await creationAudioContext.decodeAudioData(arrayBuffer);
+        } catch (error) {
+            console.error("Failed to load or decode audio file:", error);
+            return false;
+        }
+    }
+    return true;
+}
+
+function playCreationAudio() {
+    if (!creationAudioBuffer || !creationAudioContext) return;
+    
+    if (creationAudioContext.state === 'suspended') {
+        creationAudioContext.resume();
+    }
+
+    creationAudioSource = creationAudioContext.createBufferSource();
+    creationAudioSource.buffer = creationAudioBuffer;
+    
+    creationAudioGain = creationAudioContext.createGain();
+    
+    creationAudioSource.connect(creationAudioGain);
+    creationAudioGain.connect(creationAudioContext.destination);
+
+    const now = creationAudioContext.currentTime;
+    
+    // Set initial gain to 0
+    creationAudioGain.gain.setValueAtTime(0, now);
+    // Fade in
+    creationAudioGain.gain.linearRampToValueAtTime(1, now + creationAudioFadeInTime);
+    // Schedule fade out
+    const fadeOutStartTime = now + creationAudioDuration - creationAudioFadeOutTime;
+    creationAudioGain.gain.setValueAtTime(1, fadeOutStartTime > now ? fadeOutStartTime : now); // Ensure it doesn't schedule in the past
+    creationAudioGain.gain.linearRampToValueAtTime(0, now + creationAudioDuration);
+
+    creationAudioSource.start(0);
+
+    // Schedule next loop
+    clearTimeout(creationAudioLoopTimeout);
+    creationAudioLoopTimeout = setTimeout(playCreationAudio, creationAudioDuration * 1000);
+}
+
+function stopCreationAudio() {
+    clearTimeout(creationAudioLoopTimeout);
+    if (creationAudioSource) {
+        creationAudioSource.stop();
+        creationAudioSource.disconnect();
+        creationAudioSource = null;
+    }
+}
+
+// --- Legacy In-Game Music Control (unused for now) ---
 const musicToggleButton = document.getElementById('music-toggle');
 let audioContext;
 let audioBuffer;
@@ -195,7 +269,26 @@ musicToggleButton.addEventListener('click', async () => {
     }
 });
 
-// --- Character Creation ---
+// --- UI Flow & Character Creation ---
+function setupTitleScreen() {
+    const playButton = document.getElementById('play-button');
+    const titleScreen = document.getElementById('title-screen');
+    const creationScreen = document.getElementById('character-creation-screen');
+
+    playButton.addEventListener('click', async () => {
+        // Hide title, show creation
+        titleScreen.style.display = 'none';
+        creationScreen.style.display = 'flex';
+        document.querySelector('header').style.display = 'block'; // Make sure header is visible
+
+        // Start creation music
+        const audioReady = await setupCreationAudio();
+        if (audioReady) {
+            playCreationAudio();
+        }
+    }, { once: true }); // Only allow this to be clicked once
+}
+
 function setupCharacterCreation() {
     const createButton = document.getElementById('create-character-btn');
     const previewImage = document.getElementById('preview-image');
@@ -339,4 +432,6 @@ function setupCharacterCreation() {
 }
 
 // --- Start the App ---
+document.querySelector('header').style.display = 'none'; // Hide header on title screen
+setupTitleScreen();
 setupCharacterCreation();

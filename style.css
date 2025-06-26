@@ -102,6 +102,53 @@ nav a:hover {
     box-shadow: 0 0 10px var(--primary-color);
 }
 
+/* Title Screen */
+#title-screen {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: url('/background.png') no-repeat center center/cover;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    z-index: 2000;
+    flex-direction: column;
+}
+
+#title-screen::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: radial-gradient(ellipse at center, rgba(0,0,0,0.4) 0%, rgba(0,0,0,0.8) 100%);
+}
+
+.title-content {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3rem;
+    padding: 1rem;
+}
+
+.title-logo {
+    width: 80%;
+    max-width: 600px;
+    filter: drop-shadow(0 0 20px rgba(200, 155, 60, 0.5));
+}
+
+#play-button {
+    padding: 1rem 4rem;
+    font-size: 1.5rem;
+}
+
 /* Character Creation Screen */
 #character-creation-screen {
     width: 100%;
