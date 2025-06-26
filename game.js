@@ -47,8 +47,18 @@ function updatePlayer(deltaTime) {
 
     if (keys['w']) playerVelocity.z -= 1;
     if (keys['s']) playerVelocity.z += 1;
-    if (keys['a']) playerVelocity.x -= 1;
-    if (keys['d']) playerVelocity.x += 1;
+    if (keys['a']) {
+        playerVelocity.x -= 1;
+        if (player.scale.x > 0) {
+            player.scale.x = -player.scale.x; // Flip to face left
+        }
+    }
+    if (keys['d']) {
+        playerVelocity.x += 1;
+        if (player.scale.x < 0) {
+            player.scale.x = -player.scale.x; // Flip to face right
+        }
+    }
 
     if (playerVelocity.length() > 0) {
         playerVelocity.normalize().multiplyScalar(playerSpeed * deltaTime);
