@@ -8,6 +8,11 @@ const playerSize = 2;
 let keys = {};
 let gameStarted = false;
 
+// Title screen 3D scene variables
+let titleScene, titleCamera, titleRenderer;
+let water, clouds = [];
+let titleAnimationId;
+
 // --- Audio Variables ---
 let creationAudioContext;
 let creationAudioBuffer;
@@ -40,6 +45,158 @@ manager.onLoad = () => {
 manager.onError = (url) => {
     console.error('There was an error loading ' + url);
 };
+
+// --- Title Screen 3D Scene ---
+function initTitleScene() {
+    const titleCanvas = document.getElementById('title-canvas');
+    
+    // Scene
+    titleScene = new THREE.Scene();
+    
+    // Camera
+    titleCamera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+    titleCamera.position.set(0, 5, 10);
+    titleCamera.lookAt(0, 0, 0);
+    
+    // Renderer
+    titleRenderer = new THREE.WebGLRenderer({ canvas: titleCanvas, antialias: true, alpha: true });
+    titleRenderer.setSize(window.innerWidth, window.innerHeight);
+    titleRenderer.setPixelRatio(window.devicePixelRatio);
+    
+    // Lighting
+    const ambientLight = new THREE.AmbientLight(0x404080, 0.6);
+    titleScene.add(ambientLight);
+    
+    const directionalLight = new THREE.DirectionalLight(0x87CEEB, 1);
+    directionalLight.position.set(10, 10, 5);
+    titleScene.add(directionalLight);
+    
+    // Water
+    const waterGeometry = new THREE.PlaneGeometry(100, 100, 32, 32);
+    const waterMaterial = new THREE.MeshPhongMaterial({
+        color: 0x006994,
+        transparent: true,
+        opacity: 0.8,
+        shininess: 100
+    });
+    water = new THREE.Mesh(waterGeometry, waterMaterial);
+    water.rotation.x = -Math.PI / 2;
+    water.position.y = -2;
+    titleScene.add(water);
+    
+    // Create animated water effect
+    const waterVertices = water.geometry.attributes.position;
+    water.userData = { originalVertices: waterVertices.array.slice() };
+    
+    // Clouds
+    createClouds();
+    
+    // Sky gradient
+    const skyGeometry = new THREE.SphereGeometry(50, 32, 32);
+    const skyMaterial = new THREE.MeshBasicMaterial({
+        color: 0x87CEEB,
+        side: THREE.BackSide,
+        transparent: true,
+        opacity: 0.8
+    });
+    const sky = new THREE.Mesh(skyGeometry, skyMaterial);
+    titleScene.add(sky);
+    
+    // Start animation
+    animateTitleScene();
+}
+
+function createClouds() {
+    for (let i = 0; i < 20; i++) {
+        const cloudGeometry = new THREE.SphereGeometry(2 + Math.random() * 3, 8, 6);
+        const cloudMaterial = new THREE.MeshLambertMaterial({
+            color: 0xffffff,
+            transparent: true,
+            opacity: 0.7 + Math.random() * 0.3
+        });
+        const cloud = new THREE.Mesh(cloudGeometry, cloudMaterial);
+        
+        cloud.position.set(
+            (Math.random() - 0.5) * 80,
+            8 + Math.random() * 15,
+            (Math.random() - 0.5) * 80
+        );
+        
+        cloud.userData = {
+            speed: 0.02 + Math.random() * 0.03,
+            direction: Math.random() * Math.PI * 2
+        };
+        
+        clouds.push(cloud);
+        titleScene.add(cloud);
+    }
+}
+
+function animateTitleScene() {
+    titleAnimationId = requestAnimationFrame(animateTitleScene);
+    
+    const time = Date.now() * 0.001;
+    
+    // Animate water
+    if (water && water.userData.originalVertices) {
+        const vertices = water.geometry.attributes.position;
+        const originalVertices = water.userData.originalVertices;
+        
+        for (let i = 0; i < vertices.count; i++) {
+            const x = originalVertices[i * 3];
+            const z = originalVertices[i * 3 + 2];
+            
+            vertices.setY(i, 
+                Math.sin(x * 0.1 + time * 2) * 0.3 + 
+                Math.cos(z * 0.1 + time * 1.5) * 0.2
+            );
+        }
+        vertices.needsUpdate = true;
+    }
+    
+    // Animate clouds
+    clouds.forEach(cloud => {
+        cloud.position.x += Math.cos(cloud.userData.direction) * cloud.userData.speed;
+        cloud.position.z += Math.sin(cloud.userData.direction) * cloud.userData.speed;
+        
+        // Wrap around
+        if (cloud.position.x > 40) cloud.position.x = -40;
+        if (cloud.position.x < -40) cloud.position.x = 40;
+        if (cloud.position.z > 40) cloud.position.z = -40;
+        if (cloud.position.z < -40) cloud.position.z = 40;
+        
+        // Gentle bobbing
+        cloud.position.y += Math.sin(time + cloud.position.x * 0.1) * 0.01;
+    });
+    
+    // Render
+    titleRenderer.render(titleScene, titleCamera);
+}
+
+function cleanupTitleScene() {
+    if (titleAnimationId) {
+        cancelAnimationFrame(titleAnimationId);
+        titleAnimationId = null;
+    }
+    
+    if (titleRenderer) {
+        titleRenderer.dispose();
+        titleRenderer = null;
+    }
+    
+    clouds = [];
+    water = null;
+    titleScene = null;
+    titleCamera = null;
+}
+
+function onTitleWindowResize() {
+    if (titleCamera && titleRenderer) {
+        titleCamera.aspect = window.innerWidth / window.innerHeight;
+        titleCamera.updateProjectionMatrix();
+        titleRenderer.setSize(window.innerWidth, window.innerHeight);
+    }
+}
 
 // --- Initialization ---
 function init(playerSpriteUrl) {
@@ -275,7 +432,17 @@ function setupTitleScreen() {
     const titleScreen = document.getElementById('title-screen');
     const creationScreen = document.getElementById('character-creation-screen');
 
+    // Initialize title scene
+    initTitleScene();
+    
+    // Add resize listener for title scene
+    window.addEventListener('resize', onTitleWindowResize);
+
     playButton.addEventListener('click', async () => {
+        // Clean up title scene
+        cleanupTitleScene();
+        window.removeEventListener('resize', onTitleWindowResize);
+        
         // Hide title, show creation
         titleScreen.style.display = 'none';
         creationScreen.style.display = 'flex';
