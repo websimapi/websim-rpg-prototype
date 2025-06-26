@@ -9,7 +9,9 @@ const playerSize = 2;
 let keys = {};
 let gameStarted = false;
 
-let lastHorizontalDirection = 'left'; // 'left' or 'right'
+// --- Multiplayer Variables ---
+const room = new WebsimSocket();
+const players = {}; // stores other players' sprites, indexed by clientId
 
 const manager = new THREE.LoadingManager();
 const textureLoader = new THREE.TextureLoader(manager);
@@ -45,29 +47,13 @@ function animate() {
 
 // --- Player & Camera Movement ---
 function updatePlayer(deltaTime) {
+    const previousPosition = player.position.clone();
     playerVelocity.set(0, 0, 0);
 
-    let movedHorizontally = false;
     if (keys['w']) playerVelocity.z -= 1;
     if (keys['s']) playerVelocity.z += 1;
-    if (keys['a']) {
-        playerVelocity.x -= 1;
-        lastHorizontalDirection = 'left';
-        movedHorizontally = true;
-    }
-    if (keys['d']) {
-        playerVelocity.x += 1;
-        lastHorizontalDirection = 'right';
-        movedHorizontally = true;
-    }
-
-    if (movedHorizontally) {
-        if (lastHorizontalDirection === 'right') {
-            player.scale.x = -playerSize;
-        } else {
-            player.scale.x = playerSize;
-        }
-    }
+    if (keys['a']) playerVelocity.x -= 1;
+    if (keys['d']) playerVelocity.x += 1;
 
     if (playerVelocity.length() > 0) {
         playerVelocity.normalize().multiplyScalar(playerSpeed * deltaTime);
@@ -79,6 +65,15 @@ function updatePlayer(deltaTime) {
     camera.position.z = player.position.z + 10;
     camera.position.y = player.position.y + 15;
     camera.lookAt(player.position);
+
+    // Send presence update if position changed
+    if (!player.position.equals(previousPosition)) {
+        room.updatePresence({
+            x: player.position.x,
+            y: player.position.y,
+            z: player.position.z
+        });
+    }
 }
 
 // --- Window Resize ---
@@ -89,8 +84,55 @@ function onWindowResize() {
     renderer.setSize(window.innerWidth, window.innerHeight);
 }
 
+// --- Multiplayer Logic ---
+function handlePresenceUpdate() {
+    // Note: room.presence is already updated by the time this callback is fired.
+    const currentPresence = room.presence;
+    const myId = room.clientId;
+
+    // Add or update other players based on presence data
+    for (const clientId in currentPresence) {
+        if (clientId === myId) continue;
+
+        const playerData = currentPresence[clientId];
+        // Ensure player data is complete before rendering
+        if (!playerData.spriteUrl || playerData.x === undefined) {
+            continue;
+        }
+
+        if (players[clientId]) {
+            // Player exists, update their position
+            players[clientId].sprite.position.set(playerData.x, playerData.y, playerData.z);
+        } else {
+            // New player has joined
+            console.log(`Player ${clientId} joining`);
+            const playerTexture = textureLoader.load(playerData.spriteUrl);
+            const playerMaterial = new THREE.SpriteMaterial({ map: playerTexture, transparent: true });
+            const newPlayerSprite = new THREE.Sprite(playerMaterial);
+            newPlayerSprite.scale.set(playerSize, playerSize, playerSize);
+            newPlayerSprite.position.set(playerData.x, playerData.y, playerData.z);
+            scene.add(newPlayerSprite);
+            players[clientId] = { sprite: newPlayerSprite };
+        }
+    }
+
+    // Remove players who have left
+    for (const clientId in players) {
+        if (!currentPresence[clientId]) {
+            console.log(`Player ${clientId} leaving`);
+            // Clean up Three.js objects to free memory
+            if (players[clientId].sprite.material.map) {
+                players[clientId].sprite.material.map.dispose();
+            }
+            players[clientId].sprite.material.dispose();
+            scene.remove(players[clientId].sprite);
+            delete players[clientId];
+        }
+    }
+}
+
 // --- Initialization ---
-export function initGame(playerSpriteUrl) {
+export async function initGame(characterData) {
     stopCreationMusic();
     
     document.getElementById('character-creation-screen').style.display = 'none';
@@ -143,12 +185,30 @@ export function initGame(playerSpriteUrl) {
     scene.add(ground);
 
     // Player
-    const playerTexture = textureLoader.load(playerSpriteUrl);
-    const playerMaterial = new THREE.SpriteMaterial({ map: playerTexture });
+    const playerTexture = textureLoader.load(characterData.imageUrl);
+    const playerMaterial = new THREE.SpriteMaterial({ map: playerTexture, transparent: true });
     player = new THREE.Sprite(playerMaterial);
     player.scale.set(playerSize, playerSize, playerSize);
     player.position.y = playerSize / 2; // Position sprite slightly above the ground
     scene.add(player);
+
+    // Initialize multiplayer connection
+    await room.initialize();
+
+    // Set initial presence for this client
+    room.updatePresence({
+        x: player.position.x,
+        y: player.position.y,
+        z: player.position.z,
+        spriteUrl: characterData.imageUrl,
+        name: characterData.name
+    });
+
+    // Subscribe to presence changes
+    room.subscribePresence(handlePresenceUpdate);
+
+    // Immediately process any players already in the room
+    handlePresenceUpdate();
 
     // Event Listeners
     window.addEventListener('resize', onWindowResize, false);

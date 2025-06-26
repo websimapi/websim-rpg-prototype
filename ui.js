@@ -180,7 +180,7 @@ function populateFormForEdit(char) {
     // Show and configure the "Enter Aetheron" button
     const playAsButton = document.getElementById('play-as-character-btn');
     playAsButton.disabled = false;
-    playAsButton.onclick = () => initGame(char.imageUrl);
+    playAsButton.onclick = async () => await initGame(char);
 }
 
 async function generateCharacterImage(data, existingCharacter) {
@@ -216,7 +216,7 @@ async function generateCharacterImage(data, existingCharacter) {
     if (topPattern) prompt += ` with ${topPattern}`;
     prompt += `, and ${colorNames.bottomColor} (${bottomColor}) bottoms`;
     if (bottomPattern) prompt += ` with ${bottomPattern}`;
-    prompt += `.`;
+    prompt += `. Transparent background.`;
     
     const imageGenResult = await websim.imageGen({ prompt: prompt, transparent: true, aspect_ratio: "1:1" });
     const response = await fetch(imageGenResult.url);
@@ -274,7 +274,8 @@ function setupCharacterCreation() {
 
     createButton.addEventListener('click', async () => {
         if (characterGenerated && characterUrl && createButton.textContent === 'Enter Aetheron') {
-            initGame(characterUrl);
+            // This path is less likely now, but kept as a fallback.
+            await initGame({ imageUrl: characterUrl, name: document.getElementById('character-name-input').value.trim() });
             return;
         }
 
@@ -339,7 +340,7 @@ function setupCharacterCreation() {
             needsImageRegeneration = false;
             
             playAsButton.disabled = false;
-            playAsButton.onclick = () => initGame(characterUrl);
+            playAsButton.onclick = async () => await initGame(finalCharacterData);
             
             document.getElementById('race-select').disabled = false;
             document.getElementById('class-select').disabled = false;
