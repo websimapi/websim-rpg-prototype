@@ -49,7 +49,7 @@
 
                 <div class="creation-columns">
                     <!-- Column 1: Race & Class -->
-                    <div class="creation-column">
+                    <div class="creation-column" id="vocation-column">
                         <h2>Vocation</h2>
                         <div class="form-group">
                             <label for="race-select">Race</label>
@@ -89,9 +89,30 @@
                         </div>
                     </div>
 
-                    <!-- Column 2: Appearance -->
-                    <div class="creation-column">
+                    <!-- Column 2: Finalize -->
+                    <div class="creation-column" id="finalize-column">
+                        <h2>Finalize</h2>
+                         <div id="character-preview">
+                            <img id="preview-image" src="" alt="Character Preview" style="display:none;">
+                            <div class="spinner-container" style="display: none;">
+                                <div class="spinner"></div>
+                                <p>Forging character...</p>
+                            </div>
+                             <p class="placeholder-text">Your hero awaits...</p>
+                         </div>
+                         <div id="prompt-display" style="display: none;">
+                             <h4>Hero's Essence</h4>
+                             <p id="prompt-text"></p>
+                         </div>
+                    </div>
+
+                    <!-- Column 3: Appearance -->
+                    <div class="creation-column" id="appearance-column">
                         <h2>Appearance</h2>
+                        <div class="form-group">
+                             <label for="character-name-input">Name</label>
+                             <input type="text" id="character-name-input" placeholder="Enter your hero's name" required>
+                         </div>
                         <div class="appearance-grid">
                             <div class="form-group color-group">
                                 <label for="hair-color">Hair</label>
@@ -122,29 +143,7 @@
                             <label for="bottom-pattern-input">Bottom Details</label>
                             <input type="text" id="bottom-pattern-input" placeholder="e.g., reinforced knee pads, simple hem">
                         </div>
-                    </div>
-
-                    <!-- Column 3: Preview & Finalize -->
-                    <div class="creation-column" id="finalize-column">
-                        <h2>Finalize</h2>
-                         <div class="form-group">
-                             <label for="character-name-input">Name</label>
-                             <input type="text" id="character-name-input" placeholder="Enter your hero's name" required>
-                         </div>
-                         <div id="character-preview">
-                            <img id="preview-image" src="" alt="Character Preview" style="display:none;">
-                            <div class="spinner-container" style="display: none;">
-                                <div class="spinner"></div>
-                                <p>Forging character...</p>
-                            </div>
-                             <p class="placeholder-text">Your hero awaits...</p>
-                         </div>
-                         <div id="prompt-display" style="display: none;">
-                             <h4>Hero's Essence</h4>
-                             <p id="prompt-text"></p>
-                         </div>
-                         <button id="create-character-btn" data-id="">Forge Your Legacy</button>
-                         <button id="reset-character-btn" style="display: none;">Create New Hero</button>
+                        <button id="create-character-btn" data-id="">Forge Your Legacy</button>
                     </div>
                 </div>
             </div>
