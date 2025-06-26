@@ -221,17 +221,8 @@ async function generateCharacterImage(data, existingCharacter) {
 }
 
 function setupCharacterCreation() {
-    // Add a form wrapper for easier reset
-    const creationColumns = document.querySelector('.creation-columns');
-    const form = document.createElement('form');
-    form.id = 'character-creation-form';
-    form.autocomplete = 'off';
-    while(creationColumns.firstChild) {
-        form.appendChild(creationColumns.firstChild);
-    }
-    creationColumns.appendChild(form);
+    const form = document.getElementById('character-creation-form');
     form.addEventListener('submit', (e) => e.preventDefault());
-
 
     const createButton = document.getElementById('create-character-btn');
     const previewImage = document.getElementById('preview-image');
