@@ -40,11 +40,10 @@
     <main>
         <div id="character-creation-screen" style="display: none;">
             <div class="creation-container">
-                <h1>Create Your Hero</h1>
 
                 <div id="existing-characters-container" style="display: none;">
                     <div class="existing-characters-header">
-                        <button id="create-new-hero-btn" class="secondary-button">Create New</button>
+                        <button id="create-new-hero-btn" class="secondary-button">Create New Hero</button>
                     </div>
                     <div id="existing-characters-list" class="character-carousel">
                         <!-- Character cards will be injected by JS -->
@@ -55,7 +54,6 @@
                     <form id="character-creation-form" autocomplete="off">
                         <!-- Column 1: Race & Class -->
                         <div class="creation-column" id="vocation-column">
-                            <h2>Vocation</h2>
                             <div class="form-group">
                                 <label for="race-select">Race</label>
                                 <select id="race-select">
@@ -96,7 +94,6 @@
 
                         <!-- Column 2: Finalize -->
                         <div class="creation-column" id="finalize-column">
-                            <h2>Finalize</h2>
                             <div id="character-preview">
                                 <img id="preview-image" src="" alt="Character Preview" style="display:none;">
                                 <div class="spinner-container" style="display: none;">
@@ -116,7 +113,6 @@
 
                         <!-- Column 3: Appearance -->
                         <div class="creation-column" id="appearance-column">
-                            <h2>Appearance</h2>
                             <div class="form-group">
                                 <label for="character-name-input">Name</label>
                                 <input type="text" id="character-name-input" placeholder="Enter your hero's name" required>

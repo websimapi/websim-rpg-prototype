@@ -34,6 +34,27 @@
     width: 100%;
 }
 
+.secondary-button {
+    font-family: var(--primary-font);
+    font-size: 0.9rem;
+    font-weight: 700;
+    color: var(--primary-color);
+    background-color: transparent;
+    padding: 0.5rem 1.5rem;
+    border-radius: 5px;
+    text-decoration: none;
+    text-transform: uppercase;
+    transition: all 0.3s ease;
+    border: 2px solid var(--primary-color);
+    cursor: pointer;
+}
+
+.secondary-button:hover:not(:disabled) {
+    background-color: var(--primary-color);
+    color: #fff;
+    box-shadow: 0 0 15px rgba(200, 155, 60, 0.4);
+}
+
 #create-character-btn:disabled {
     background-color: #555;
     color: #999;
