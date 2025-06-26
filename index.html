@@ -3,14 +3,127 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Project</title>
+    <title>Legacy of Aetheron</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700&family=Roboto:wght@300;400;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+            }
+        }
+    </script>
 </head>
 <body>
-    <h1>My Project</h1>
-    <div id="app"></div>
-    <script type="module" src="main.js"></script>
+
+    <header>
+        <div class="container">
+            <img src="logo.png" alt="Legacy of Aetheron Logo" class="logo">
+            <button id="music-toggle" class="sound-button">
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-volume-2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"></path></svg>
+            </button>
+        </div>
+    </header>
+
+    <main>
+        <div id="character-creation-screen">
+            <div class="creation-container">
+                <h1>Create Your Hero</h1>
+
+                <div class="creation-columns">
+                    <!-- Column 1: Race & Class -->
+                    <div class="creation-column">
+                        <h2>Vocation</h2>
+                        <div class="form-group">
+                            <label for="race-select">Race</label>
+                            <select id="race-select">
+                                <option value="Human">Human</option>
+                                <option value="Elf">Elf</option>
+                                <option value="Gnome">Gnome</option>
+                                <option value="Skylander">Skylander (Fairy)</option>
+                                <option value="Ent">Ent</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="class-select">Class</label>
+                            <select id="class-select">
+                                <option value="Knight">Knight</option>
+                                <option value="Barbarian">Barbarian</option>
+                                <option value="Rogue">Rogue/Thief</option>
+                                <option value="Mage">Mage</option>
+                                <option value="Hunter">Hunter</option>
+                                <option value="Priest">Priest</option>
+                                <option value="Witch">Witch</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Column 2: Appearance -->
+                    <div class="creation-column">
+                        <h2>Appearance</h2>
+                        <div class="appearance-grid">
+                            <div class="form-group color-group">
+                                <label for="hair-color">Hair</label>
+                                <input type="color" id="hair-color" value="#C0C0C0">
+                            </div>
+                             <div class="form-group color-group">
+                                <label for="eye-color">Eyes</label>
+                                <input type="color" id="eye-color" value="#5DADE2">
+                            </div>
+                            <div class="form-group color-group">
+                                <label for="skin-color">Skin</label>
+                                <input type="color" id="skin-color" value="#F5CBA7">
+                            </div>
+                            <div class="form-group color-group">
+                                <label for="top-color">Top</label>
+                                <input type="color" id="top-color" value="#922B21">
+                            </div>
+                            <div class="form-group color-group">
+                                <label for="bottom-color">Bottom</label>
+                                <input type="color" id="bottom-color" value="#212F3D">
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label for="top-pattern-input">Top Details</label>
+                            <input type="text" id="top-pattern-input" placeholder="e.g., golden embroidery, leather straps">
+                        </div>
+                         <div class="form-group">
+                            <label for="bottom-pattern-input">Bottom Details</label>
+                            <input type="text" id="bottom-pattern-input" placeholder="e.g., reinforced knee pads, simple hem">
+                        </div>
+                    </div>
+
+                    <!-- Column 3: Preview & Finalize -->
+                    <div class="creation-column" id="finalize-column">
+                        <h2>Finalize</h2>
+                         <div id="character-preview">
+                            <img id="preview-image" src="" alt="Character Preview" style="display:none;">
+                            <div class="spinner-container" style="display: none;">
+                                <div class="spinner"></div>
+                                <p>Forging character...</p>
+                            </div>
+                             <p class="placeholder-text">Your hero awaits...</p>
+                         </div>
+                         <button id="create-character-btn">Forge Your Legacy</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="game-container" style="display: none;">
+            <div id="loader">
+                <div class="spinner"></div>
+                <p>Entering Aetheron...</p>
+            </div>
+            <div id="ui-overlay" style="display: none;">
+                <p>WASD to Move</p>
+            </div>
+        </div>
+    </main>
+    <script type="module" src="script.js"></script>
 <script defer src="https://static.cloudflareinsights.com/beacon.min.js/v8c78df7c7c0f484497ecbca7046644da1771523124516" integrity="sha512-8DS7rgIrAmghBFwoOTujcf6D9rXvH8xm8JQ1Ja01h9QX8EzXldiszufYa4IFfKdLUKTTrnSFXLDkUEOTrZQ8Qg==" data-cf-beacon='{"version":"2024.11.0","token":"4c6229722a6346bc8eb5cb0e5eae5d41","server_timing":{"name":{"cfCacheStatus":true,"cfEdge":true,"cfExtPri":true,"cfL4":true,"cfOrigin":true,"cfSpeedBrain":true},"location_startswith":null}}' crossorigin="anonymous"></script>
 </body>
 </html>
-
