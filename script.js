@@ -406,11 +406,8 @@ function setupCharacterCreation() {
                 aspect_ratio: "1:1"
             });
             
-            // Upload the generated image to get a persistent URL
-            const response = await fetch(imageGenResult.url);
-            const imageBlob = await response.blob();
-            const imageFile = new File([imageBlob], "character.png", { type: "image/png" });
-            const uploadedImageUrl = await websim.upload(imageFile);
+            // Upload the generated image URL directly to get a persistent URL
+            const uploadedImageUrl = await websim.upload(imageGenResult.url);
             
             characterUrl = uploadedImageUrl;
 
