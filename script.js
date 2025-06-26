@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { websim } from 'websim';
 
 // --- Global Variables ---
 let scene, camera, renderer;
@@ -202,12 +201,59 @@ function setupCharacterCreation() {
     const previewImage = document.getElementById('preview-image');
     const spinnerContainer = document.querySelector('#character-preview .spinner-container');
     const placeholderText = document.querySelector('#character-preview .placeholder-text');
+    const promptDisplay = document.getElementById('prompt-display');
+    const promptText = document.getElementById('prompt-text');
+
+    const genderSelect = document.getElementById('gender-select');
+    const customGenderContainer = document.getElementById('gender-custom-container');
+    const customGenderInput = document.getElementById('gender-custom-input');
+
+    genderSelect.addEventListener('change', () => {
+        if (genderSelect.value === 'Custom') {
+            customGenderContainer.style.display = 'block';
+        } else {
+            customGenderContainer.style.display = 'none';
+        }
+    });
+
+    const creationInputs = document.querySelectorAll(
+        '#race-select, #class-select, #gender-select, #gender-custom-input, #hair-color, #eye-color, #skin-color, #top-color, #bottom-color, #top-pattern-input, #bottom-pattern-input'
+    );
+
+    let characterGenerated = false;
+    let characterUrl = null;
+
+    function resetToForge() {
+        if (!characterGenerated) return;
+
+        placeholderText.style.display = 'block';
+        previewImage.style.display = 'none';
+        previewImage.src = '';
+        promptDisplay.style.display = 'none';
+        promptText.textContent = '';
+        createButton.textContent = 'Forge Your Legacy';
+        createButton.disabled = false;
+        characterGenerated = false;
+        characterUrl = null;
+        // The main event listener will now handle the forging process again
+    }
+
+    creationInputs.forEach(input => {
+        input.addEventListener('change', resetToForge);
+        input.addEventListener('input', resetToForge); // For text and color inputs
+    });
 
     createButton.addEventListener('click', async () => {
+        if (characterGenerated && characterUrl) {
+            init(characterUrl);
+            return;
+        }
+
         // Show spinner, hide placeholder/image
         spinnerContainer.style.display = 'flex';
         placeholderText.style.display = 'none';
         previewImage.style.display = 'none';
+        promptDisplay.style.display = 'none';
         createButton.disabled = true;
         createButton.textContent = 'FORGING...';
 
@@ -215,6 +261,10 @@ function setupCharacterCreation() {
         // 1. Collect all data from inputs
         const race = document.getElementById('race-select').value;
         const charClass = document.getElementById('class-select').value;
+        let gender = genderSelect.value;
+        if (gender === 'Custom') {
+            gender = customGenderInput.value || 'Unspecified'; // Use input or a default
+        }
         const hairColor = document.getElementById('hair-color').value;
         const eyeColor = document.getElementById('eye-color').value;
         const skinColor = document.getElementById('skin-color').value;
@@ -223,43 +273,67 @@ function setupCharacterCreation() {
         const topPattern = document.getElementById('top-pattern-input').value;
         const bottomPattern = document.getElementById('bottom-pattern-input').value;
 
-        // 2. Construct the prompt for the AI
-        let prompt = `A fantasy character sprite, ${race} ${charClass}, viewed from a top-down isometric perspective. The character has ${hairColor} hair, ${eyeColor} eyes, and ${skinColor} skin. `;
-        prompt += `They are wearing a ${topColor} top`;
-        if (topPattern) prompt += ` with ${topPattern}`;
-        prompt += `, and ${bottomColor} bottoms`;
-        if (bottomPattern) prompt += ` with ${bottomPattern}`;
-        prompt += `. The style is a clean 2D vector drawing with clear outlines, suitable for a sprite in a game. Photorealistic details.`;
-
         try {
+            // New step: Get color names from hex codes
+            const colorHexes = {
+                hairColor,
+                eyeColor,
+                skinColor,
+                topColor,
+                bottomColor
+            };
+
+            const nameCompletion = await websim.chat.completions.create({
+                messages: [{
+                    role: "system",
+                    content: `For each key-value pair in the user's JSON, where the value is a hex color code, provide a common English name for that color. Respond directly with a JSON object with the same keys, but with the color names as values. Example input: { "hairColor": "#FF0000" }. Example output: { "hairColor": "Red" }.`
+                }, {
+                    role: "user",
+                    content: JSON.stringify(colorHexes)
+                }],
+                json: true,
+            });
+
+            const colorNames = JSON.parse(nameCompletion.content);
+
+            // 2. Construct the prompt for the AI
+            let prompt = `A fantasy character sprite, ${gender} ${race} ${charClass}, viewed from a top-down isometric perspective. The character has ${colorNames.hairColor} (${hairColor}) hair, ${colorNames.eyeColor} (${eyeColor}) eyes, and ${colorNames.skinColor} (${skinColor}) skin. `;
+            prompt += `They are wearing a ${colorNames.topColor} (${topColor}) top`;
+            if (topPattern) prompt += ` with ${topPattern}`;
+            prompt += `, and ${colorNames.bottomColor} (${bottomColor}) bottoms`;
+            if (bottomPattern) prompt += ` with ${bottomPattern}`;
+            prompt += `. The style is a clean 2D vector drawing with clear outlines, suitable for a sprite in a game. Photorealistic details.`;
+            
             // 3. Generate the image
             const result = await websim.imageGen({
                 prompt: prompt,
                 transparent: true,
                 aspect_ratio: "1:1"
             });
-            const imageUrl = result.url;
+            characterUrl = result.url;
 
-            // 4. Show preview and start game
-            previewImage.src = imageUrl;
+            // 4. Show preview and update button to "Enter" state
+            previewImage.src = characterUrl;
             previewImage.style.display = 'block';
             
-            // Hide spinner and re-enable button (now as a "Start" button)
+            promptText.textContent = prompt;
+            promptDisplay.style.display = 'block';
+
             spinnerContainer.style.display = 'none';
             createButton.disabled = false;
             createButton.textContent = 'Enter Aetheron';
-
-            createButton.onclick = () => {
-                init(imageUrl);
-            };
+            characterGenerated = true;
 
         } catch (error) {
             console.error('Character generation failed:', error);
             spinnerContainer.style.display = 'none';
             placeholderText.textContent = 'Generation failed. Please try again.';
             placeholderText.style.display = 'block';
+            promptDisplay.style.display = 'none';
             createButton.disabled = false;
             createButton.textContent = 'Forge Your Legacy';
+            characterGenerated = false;
+            characterUrl = null;
         }
     });
 }

@@ -263,6 +263,31 @@ nav a:hover {
     object-fit: contain;
 }
 
+#prompt-display {
+    background-color: rgba(0,0,0,0.2);
+    border-radius: 4px;
+    padding: 1rem;
+    max-height: 150px;
+    overflow-y: auto;
+}
+
+#prompt-display h4 {
+    font-family: var(--primary-font);
+    color: var(--primary-color-hover);
+    margin-bottom: 0.5rem;
+    font-size: 1rem;
+}
+
+#prompt-display p {
+    font-size: 0.85rem;
+    color: var(--text-color-dark);
+    font-style: italic;
+    line-height: 1.4;
+    word-wrap: break-word; /* For long words */
+    overflow-wrap: break-word; /* Better support */
+    word-break: break-word; /* Ensure wrapping */
+}
+
 #create-character-btn {
     font-family: var(--primary-font);
     font-size: 1.2rem;
