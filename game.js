@@ -47,21 +47,26 @@ function animate() {
 function updatePlayer(deltaTime) {
     playerVelocity.set(0, 0, 0);
 
+    let movedHorizontally = false;
     if (keys['w']) playerVelocity.z -= 1;
     if (keys['s']) playerVelocity.z += 1;
     if (keys['a']) {
         playerVelocity.x -= 1;
         lastHorizontalDirection = 'left';
+        movedHorizontally = true;
     }
     if (keys['d']) {
         playerVelocity.x += 1;
         lastHorizontalDirection = 'right';
+        movedHorizontally = true;
     }
 
-    if (lastHorizontalDirection === 'right') {
-        player.scale.x = -playerSize;
-    } else {
-        player.scale.x = playerSize;
+    if (movedHorizontally) {
+        if (lastHorizontalDirection === 'right') {
+            player.scale.x = -playerSize;
+        } else {
+            player.scale.x = playerSize;
+        }
     }
 
     if (playerVelocity.length() > 0) {
