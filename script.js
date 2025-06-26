@@ -363,6 +363,13 @@ function setupCharacterCreation() {
     let characterGenerated = false;
     let characterUrl = null;
 
+    // Track which fields should trigger an image regeneration
+    const appearanceInputs = new Set([
+        'gender-select', 'gender-custom-input', 'hair-color', 'eye-color', 
+        'skin-color', 'top-color', 'bottom-color', 'top-pattern-input', 'bottom-pattern-input'
+    ]);
+    let needsImageRegeneration = false;
+
     function resetToForge() {
          // If we were editing, fully reset to creation mode
         if (selectedCharacter) {
@@ -383,18 +390,29 @@ function setupCharacterCreation() {
         createButton.disabled = false;
         characterGenerated = false;
         characterUrl = null;
+        needsImageRegeneration = false; // Reset flag
     }
 
     creationInputs.forEach(input => {
         // A change to any input while not in "play" mode should reset to "forge" mode.
         input.addEventListener('change', () => {
-            if (createButton.textContent !== 'Enter Aetheron') {
-                resetToForge();
+            if (createButton.textContent === 'Enter Aetheron') {
+                // If the user just generated a hero and wants to change it before playing
+                createButton.textContent = selectedCharacter ? 'Update Hero' : 'Forge Your Legacy';
+                characterGenerated = false; 
+            }
+             // If this is an appearance-related input, flag for regeneration
+            if (selectedCharacter && appearanceInputs.has(input.id)) {
+                needsImageRegeneration = true;
             }
         });
         input.addEventListener('input', () => {
-             if (createButton.textContent !== 'Enter Aetheron') {
-                resetToForge();
+             if (createButton.textContent === 'Enter Aetheron') {
+                createButton.textContent = selectedCharacter ? 'Update Hero' : 'Forge Your Legacy';
+                characterGenerated = false;
+            }
+             if (selectedCharacter && appearanceInputs.has(input.id)) {
+                needsImageRegeneration = true;
             }
         });
     });
@@ -444,6 +462,7 @@ function setupCharacterCreation() {
         createButton.textContent = 'Update Hero';
         createButton.dataset.id = char.id; // Store ID for update
         createButton.disabled = false;
+        needsImageRegeneration = false; // Reset flag on new selection
     }
 
     createButton.addEventListener('click', async () => {
@@ -486,33 +505,59 @@ function setupCharacterCreation() {
         const bottomPattern = document.getElementById('bottom-pattern-input').value;
 
         try {
-            // New step: Get color names from hex codes
-            const colorHexes = { hairColor, eyeColor, skinColor, topColor, bottomColor };
-            const nameCompletion = await websim.chat.completions.create({
-                messages: [{
-                    role: "system",
-                    content: `For each key-value pair in the user's JSON, where the value is a hex color code, provide a common English name for that color. Respond directly with a JSON object with the same keys, but with the color names as values. Example input: { "hairColor": "#FF0000" }. Example output: { "hairColor": "Red" }.`
-                }, { role: "user", content: JSON.stringify(colorHexes) }],
-                json: true,
-            });
-            const colorNames = JSON.parse(nameCompletion.content);
+            // Determine if we need to regenerate the image
+            const isUpdate = !!createButton.dataset.id;
+            if (!isUpdate || (isUpdate && needsImageRegeneration)) {
+                // New step: Get color names from hex codes
+                const colorHexes = { hairColor, eyeColor, skinColor, topColor, bottomColor };
+                const nameCompletion = await websim.chat.completions.create({
+                    messages: [{
+                        role: "system",
+                        content: `For each key-value pair in the user's JSON, where the value is a hex color code, provide a common English name for that color. Respond directly with a JSON object with the same keys, but with the color names as values. Example input: { "hairColor": "#FF0000" }. Example output: { "hairColor": "Red" }.`
+                    }, { role: "user", content: JSON.stringify(colorHexes) }],
+                    json: true,
+                });
+                const colorNames = JSON.parse(nameCompletion.content);
 
-            // 2. Construct the prompt for the AI
-            let prompt = `A fantasy character sprite, ${gender} ${race} ${charClass}, viewed from a top-down isometric perspective. The character has ${colorNames.hairColor} (${hairColor}) hair, ${colorNames.eyeColor} (${eyeColor}) eyes, and ${colorNames.skinColor} (${skinColor}) skin. `;
-            prompt += `They are wearing a ${colorNames.topColor} (${topColor}) top`;
-            if (topPattern) prompt += ` with ${topPattern}`;
-            prompt += `, and ${colorNames.bottomColor} (${bottomColor}) bottoms`;
-            if (bottomPattern) prompt += ` with ${bottomPattern}`;
-            prompt += `. The style is a clean 2D vector drawing with clear outlines, suitable for a sprite in a game. Photorealistic details.`;
-            
-            // 3. Generate the image
-            const imageGenResult = await websim.imageGen({ prompt: prompt, transparent: true, aspect_ratio: "1:1" });
-            const response = await fetch(imageGenResult.url);
-            const blob = await response.blob();
-            const file = new File([blob], "character_sprite.png", { type: "image/png" });
-            const uploadedImageUrl = await websim.upload(file);
-            
-            characterUrl = uploadedImageUrl;
+                let baseDescription = `A fantasy character sprite, viewed from a top-down isometric perspective. The character is a ${race} ${charClass}. The style is a clean 2D vector drawing with clear outlines, suitable for a sprite in a game. Photorealistic details.`;
+                
+                if (isUpdate && selectedCharacter.imageUrl) {
+                    // Get a description from the existing image to preserve its style
+                    const imageDescriptionCompletion = await websim.chat.completions.create({
+                        messages: [{
+                            role: "user",
+                            content: [
+                                { type: "text", text: `Describe the character in this image in a single sentence, focusing on their visual style, pose, and overall composition. Do not mention gender, race, class, or colors. This description will be used to generate a similar image.` },
+                                { type: "image_url", image_url: { url: selectedCharacter.imageUrl } }
+                            ]
+                        }]
+                    });
+                    baseDescription = imageDescriptionCompletion.content;
+                }
+                
+                // Construct the prompt for the AI
+                let prompt = `${baseDescription} The character is a ${gender} ${race} ${charClass} with ${colorNames.hairColor} (${hairColor}) hair, ${colorNames.eyeColor} (${eyeColor}) eyes, and ${colorNames.skinColor} (${skinColor}) skin. `;
+                prompt += `They are wearing a ${colorNames.topColor} (${topColor}) top`;
+                if (topPattern) prompt += ` with ${topPattern}`;
+                prompt += `, and ${colorNames.bottomColor} (${bottomColor}) bottoms`;
+                if (bottomPattern) prompt += ` with ${bottomPattern}`;
+                prompt += `.`;
+
+                const finalPrompt = prompt;
+                
+                // Generate the image
+                const imageGenResult = await websim.imageGen({ prompt: finalPrompt, transparent: true, aspect_ratio: "1:1" });
+                const response = await fetch(imageGenResult.url);
+                const blob = await response.blob();
+                const file = new File([blob], "character_sprite.png", { type: "image/png" });
+                const newImageUrl = await websim.upload(file);
+            } else {
+                // No regeneration needed, just use existing image and prompt
+                const finalPrompt = selectedCharacter.prompt;
+                const newImageUrl = selectedCharacter.imageUrl;
+            }
+
+            characterUrl = newImageUrl;
 
             const characterData = {
                 name: characterName,
@@ -526,15 +571,15 @@ function setupCharacterCreation() {
                 bottomColor,
                 topPattern,
                 bottomPattern,
-                prompt,
+                prompt: finalPrompt,
                 imageUrl: characterUrl,
             };
 
             // Check if we are updating or creating
-            const characterIdToUpdate = createButton.dataset.id;
-            if (characterIdToUpdate) {
+            if (createButton.dataset.id) {
                 // UPDATE existing character
-                await room.collection('character_v1').update(characterIdToUpdate, characterData);
+                await room.collection('character_v1').update(createButton.dataset.id, characterData);
+                needsImageRegeneration = false; // Reset flag after successful update
             } else {
                 // CREATE new character
                 await room.collection('character_v1').create(characterData);
@@ -544,7 +589,7 @@ function setupCharacterCreation() {
             previewImage.src = characterUrl;
             previewImage.style.display = 'block';
             
-            promptText.textContent = prompt;
+            promptText.textContent = finalPrompt;
             promptDisplay.style.display = 'block';
 
             spinnerContainer.style.display = 'none';
