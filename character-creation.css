@@ -280,7 +280,7 @@
     background-color: rgba(0,0,0,0.2);
     border-radius: 4px;
     padding: 0.75rem;
-    max-height: 120px; /* Increased max-height */
+    max-height: 240px; /* Increased max-height */
     overflow-y: auto;
     flex-shrink: 0; /* Prevent this from shrinking away */
 }
