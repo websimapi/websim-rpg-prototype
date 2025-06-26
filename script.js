@@ -283,6 +283,10 @@ function setupTitleScreen() {
         creationScreen.style.display = 'flex';
         document.querySelector('header').style.display = 'block'; // Make sure header is visible
 
+        // Fetch user's existing characters
+        const currentUser = await window.websim.getCurrentUser();
+        room.collection('character_v1').filter({ username: currentUser.username }).subscribe(renderExistingCharacters);
+
         // Start creation music
         const audioReady = await setupCreationAudio();
         if (audioReady) {
@@ -311,6 +315,41 @@ function setupCharacterCreation() {
         }
     });
 
+    let charactersCache = [];
+    window.renderExistingCharacters = (characters) => {
+        const listContainer = document.getElementById('existing-characters-list');
+        const sectionContainer = document.getElementById('existing-characters-container');
+        charactersCache = characters.reverse(); // Newest first
+
+        if (charactersCache.length === 0) {
+            sectionContainer.style.display = 'none';
+            return;
+        }
+
+        sectionContainer.style.display = 'block';
+        listContainer.innerHTML = ''; // Clear previous list
+
+        charactersCache.forEach(char => {
+            const card = document.createElement('div');
+            card.className = 'character-card';
+            card.dataset.characterId = char.id;
+
+            const img = document.createElement('img');
+            img.src = char.imageUrl;
+            img.alt = `Preview of ${char.race} ${char.class}`;
+            card.appendChild(img);
+            
+            card.addEventListener('click', () => {
+                selectCharacter(char);
+                // Highlight selected card
+                document.querySelectorAll('.character-card').forEach(c => c.classList.remove('selected'));
+                card.classList.add('selected');
+            });
+
+            listContainer.appendChild(card);
+        });
+    };
+
     const creationInputs = document.querySelectorAll(
         '#race-select, #class-select, #gender-select, #gender-custom-input, #hair-color, #eye-color, #skin-color, #top-color, #bottom-color, #top-pattern-input, #bottom-pattern-input'
     );
@@ -330,13 +369,52 @@ function setupCharacterCreation() {
         createButton.disabled = false;
         characterGenerated = false;
         characterUrl = null;
-        // The main event listener will now handle the forging process again
+        document.querySelectorAll('.character-card').forEach(c => c.classList.remove('selected'));
     }
 
     creationInputs.forEach(input => {
         input.addEventListener('change', resetToForge);
         input.addEventListener('input', resetToForge); // For text and color inputs
     });
+
+    function selectCharacter(char) {
+        // Populate form
+        document.getElementById('race-select').value = char.race || 'Human';
+        document.getElementById('class-select').value = char.class || 'Knight';
+
+        const standardGenders = ['Male', 'Female', 'Non-binary', 'Agender'];
+        if (standardGenders.includes(char.gender)) {
+            genderSelect.value = char.gender;
+            customGenderContainer.style.display = 'none';
+        } else {
+            genderSelect.value = 'Custom';
+            customGenderInput.value = char.gender || '';
+            customGenderContainer.style.display = 'block';
+        }
+
+        document.getElementById('hair-color').value = char.hairColor || '#C0C0C0';
+        document.getElementById('eye-color').value = char.eyeColor || '#5DADE2';
+        document.getElementById('skin-color').value = char.skinColor || '#F5CBA7';
+        document.getElementById('top-color').value = char.topColor || '#922B21';
+        document.getElementById('bottom-color').value = char.bottomColor || '#212F3D';
+        document.getElementById('top-pattern-input').value = char.topPattern || '';
+        document.getElementById('bottom-pattern-input').value = char.bottomPattern || '';
+
+        // Update preview
+        characterUrl = char.imageUrl;
+        characterGenerated = true;
+
+        previewImage.src = characterUrl;
+        previewImage.style.display = 'block';
+        promptText.textContent = char.prompt;
+        promptDisplay.style.display = 'block';
+        placeholderText.style.display = 'none';
+        spinnerContainer.style.display = 'none';
+
+        // Update button
+        createButton.textContent = 'Enter Aetheron';
+        createButton.disabled = false;
+    }
 
     createButton.addEventListener('click', async () => {
         if (characterGenerated && characterUrl) {
