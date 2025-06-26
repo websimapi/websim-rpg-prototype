@@ -46,7 +46,7 @@ function resetCreationForm() {
     const promptDisplay = document.getElementById('prompt-display');
     const placeholderText = document.querySelector('#character-preview .placeholder-text');
     const spinnerContainer = document.querySelector('#character-preview .spinner-container');
-    const playAsContainer = document.getElementById('play-as-character-container');
+    const playAsButton = document.getElementById('play-as-character-btn');
     const customGenderContainer = document.getElementById('gender-custom-container');
 
     document.getElementById('character-creation-form').reset();
@@ -64,7 +64,9 @@ function resetCreationForm() {
     promptDisplay.style.display = 'none';
     spinnerContainer.style.display = 'none';
     placeholderText.style.display = 'block';
-    playAsContainer.style.display = 'none';
+    
+    playAsButton.disabled = true;
+    playAsButton.onclick = null;
 
     createButton.textContent = 'Forge Your Legacy';
     createButton.dataset.id = '';
@@ -175,9 +177,8 @@ function populateFormForEdit(char) {
     createButton.disabled = false;
 
     // Show and configure the "Enter Aetheron" button
-    const playAsContainer = document.getElementById('play-as-character-container');
     const playAsButton = document.getElementById('play-as-character-btn');
-    playAsContainer.style.display = 'block';
+    playAsButton.disabled = false;
     playAsButton.onclick = () => initGame(char.imageUrl);
 }
 
@@ -239,6 +240,7 @@ function setupCharacterCreation() {
     const customGenderContainer = document.getElementById('gender-custom-container');
     const customGenderInput = document.getElementById('gender-custom-input');
     const createNewHeroBtn = document.getElementById('create-new-hero-btn');
+    const playAsButton = document.getElementById('play-as-character-btn');
 
     createNewHeroBtn.addEventListener('click', resetCreationForm);
 
@@ -258,10 +260,10 @@ function setupCharacterCreation() {
     creationInputs.forEach(input => {
         const eventType = (input.tagName === 'INPUT' && input.type !== 'color') ? 'input' : 'change';
         input.addEventListener(eventType, () => {
-            if (createButton.textContent === 'Enter Aetheron') {
-                createButton.textContent = selectedCharacter ? 'Update Hero' : 'Forge Your Legacy';
-                characterGenerated = false; 
-            }
+            characterGenerated = false;
+            playAsButton.disabled = true;
+            playAsButton.onclick = null;
+
             if (selectedCharacter && appearanceInputs.has(input.id)) {
                 needsImageRegeneration = true;
             }
@@ -329,8 +331,12 @@ function setupCharacterCreation() {
             promptDisplay.style.display = 'block';
             spinnerContainer.style.display = 'none';
             createButton.disabled = false;
-            createButton.textContent = 'Enter Aetheron';
+            createButton.textContent = 'Update Hero';
             characterGenerated = true;
+            needsImageRegeneration = false;
+            
+            playAsButton.disabled = false;
+            playAsButton.onclick = () => initGame(characterUrl);
             
             document.getElementById('race-select').disabled = false;
             document.getElementById('class-select').disabled = false;
