@@ -87,6 +87,11 @@ function renderExistingCharacters(characters) {
     sectionContainer.style.display = 'block';
     listContainer.innerHTML = '';
 
+    const placeholderCard = document.createElement('div');
+    placeholderCard.className = 'character-card placeholder';
+    placeholderCard.innerHTML = `<p>Your Heroes</p>`;
+    listContainer.appendChild(placeholderCard);
+
     charactersCache.forEach(char => {
         const card = document.createElement('div');
         card.className = 'character-card';
