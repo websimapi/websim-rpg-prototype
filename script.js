@@ -9,6 +9,7 @@ const playerSpeed = 10.0;
 const playerSize = 2;
 let keys = {};
 let gameStarted = false;
+let selectedCharacter = null; // To hold data of a character being edited
 
 // --- Audio Variables ---
 let creationAudioContext;
@@ -363,7 +364,13 @@ function setupCharacterCreation() {
     let characterUrl = null;
 
     function resetToForge() {
-        if (!characterGenerated) return;
+         // If we were editing, fully reset to creation mode
+        if (selectedCharacter) {
+            document.getElementById('race-select').disabled = false;
+            document.getElementById('class-select').disabled = false;
+            document.querySelectorAll('.character-card').forEach(c => c.classList.remove('selected'));
+            selectedCharacter = null;
+        }
 
         document.getElementById('character-name-input').value = '';
         placeholderText.style.display = 'block';
@@ -372,22 +379,37 @@ function setupCharacterCreation() {
         promptDisplay.style.display = 'none';
         promptText.textContent = '';
         createButton.textContent = 'Forge Your Legacy';
+        createButton.dataset.id = '';
         createButton.disabled = false;
         characterGenerated = false;
         characterUrl = null;
-        document.querySelectorAll('.character-card').forEach(c => c.classList.remove('selected'));
     }
 
     creationInputs.forEach(input => {
-        input.addEventListener('change', resetToForge);
-        input.addEventListener('input', resetToForge); // For text and color inputs
+        // A change to any input while not in "play" mode should reset to "forge" mode.
+        input.addEventListener('change', () => {
+            if (createButton.textContent !== 'Enter Aetheron') {
+                resetToForge();
+            }
+        });
+        input.addEventListener('input', () => {
+             if (createButton.textContent !== 'Enter Aetheron') {
+                resetToForge();
+            }
+        });
     });
 
     function selectCharacter(char) {
+        selectedCharacter = char; // Set the character for editing
+
         // Populate form
         document.getElementById('character-name-input').value = char.name || '';
         document.getElementById('race-select').value = char.race || 'Human';
         document.getElementById('class-select').value = char.class || 'Knight';
+
+        // Disable fields that cannot be edited
+        document.getElementById('race-select').disabled = true;
+        document.getElementById('class-select').disabled = true;
 
         const standardGenders = ['Male', 'Female', 'Non-binary', 'Agender'];
         if (standardGenders.includes(char.gender)) {
@@ -407,7 +429,7 @@ function setupCharacterCreation() {
         document.getElementById('top-pattern-input').value = char.topPattern || '';
         document.getElementById('bottom-pattern-input').value = char.bottomPattern || '';
 
-        // Update preview
+        // Update preview with existing character
         characterUrl = char.imageUrl;
         characterGenerated = true;
 
@@ -418,13 +440,15 @@ function setupCharacterCreation() {
         placeholderText.style.display = 'none';
         spinnerContainer.style.display = 'none';
 
-        // Update button
-        createButton.textContent = 'Enter Aetheron';
+        // Update button for editing
+        createButton.textContent = 'Update Hero';
+        createButton.dataset.id = char.id; // Store ID for update
         createButton.disabled = false;
     }
 
     createButton.addEventListener('click', async () => {
-        if (characterGenerated && characterUrl) {
+        // This is the "play" action, after a character is created or updated.
+        if (characterGenerated && characterUrl && createButton.textContent === 'Enter Aetheron') {
             init(characterUrl);
             return;
         }
@@ -451,7 +475,7 @@ function setupCharacterCreation() {
         const charClass = document.getElementById('class-select').value;
         let gender = genderSelect.value;
         if (gender === 'Custom') {
-            gender = customGenderInput.value || 'Unspecified'; // Use input or a default
+            gender = customGenderInput.value || 'Unspecified';
         }
         const hairColor = document.getElementById('hair-color').value;
         const eyeColor = document.getElementById('eye-color').value;
@@ -463,25 +487,14 @@ function setupCharacterCreation() {
 
         try {
             // New step: Get color names from hex codes
-            const colorHexes = {
-                hairColor,
-                eyeColor,
-                skinColor,
-                topColor,
-                bottomColor
-            };
-
+            const colorHexes = { hairColor, eyeColor, skinColor, topColor, bottomColor };
             const nameCompletion = await websim.chat.completions.create({
                 messages: [{
                     role: "system",
                     content: `For each key-value pair in the user's JSON, where the value is a hex color code, provide a common English name for that color. Respond directly with a JSON object with the same keys, but with the color names as values. Example input: { "hairColor": "#FF0000" }. Example output: { "hairColor": "Red" }.`
-                }, {
-                    role: "user",
-                    content: JSON.stringify(colorHexes)
-                }],
+                }, { role: "user", content: JSON.stringify(colorHexes) }],
                 json: true,
             });
-
             const colorNames = JSON.parse(nameCompletion.content);
 
             // 2. Construct the prompt for the AI
@@ -493,13 +506,7 @@ function setupCharacterCreation() {
             prompt += `. The style is a clean 2D vector drawing with clear outlines, suitable for a sprite in a game. Photorealistic details.`;
             
             // 3. Generate the image
-            const imageGenResult = await websim.imageGen({
-                prompt: prompt,
-                transparent: true,
-                aspect_ratio: "1:1"
-            });
-            
-            // Fetch the generated image, create a file, then upload for a persistent URL
+            const imageGenResult = await websim.imageGen({ prompt: prompt, transparent: true, aspect_ratio: "1:1" });
             const response = await fetch(imageGenResult.url);
             const blob = await response.blob();
             const file = new File([blob], "character_sprite.png", { type: "image/png" });
@@ -507,8 +514,7 @@ function setupCharacterCreation() {
             
             characterUrl = uploadedImageUrl;
 
-            // Save character to the database
-            await room.collection('character_v1').create({
+            const characterData = {
                 name: characterName,
                 race,
                 class: charClass,
@@ -522,7 +528,17 @@ function setupCharacterCreation() {
                 bottomPattern,
                 prompt,
                 imageUrl: characterUrl,
-            });
+            };
+
+            // Check if we are updating or creating
+            const characterIdToUpdate = createButton.dataset.id;
+            if (characterIdToUpdate) {
+                // UPDATE existing character
+                await room.collection('character_v1').update(characterIdToUpdate, characterData);
+            } else {
+                // CREATE new character
+                await room.collection('character_v1').create(characterData);
+            }
 
             // 4. Show preview and update button to "Enter" state
             previewImage.src = characterUrl;
@@ -535,17 +551,27 @@ function setupCharacterCreation() {
             createButton.disabled = false;
             createButton.textContent = 'Enter Aetheron';
             characterGenerated = true;
+            
+            // Re-enable race/class if they were disabled for editing
+            document.getElementById('race-select').disabled = false;
+            document.getElementById('class-select').disabled = false;
+
 
         } catch (error) {
-            console.error('Character generation failed:', error);
+            console.error('Character generation/update failed:', error);
             spinnerContainer.style.display = 'none';
-            placeholderText.textContent = 'Generation failed. Please try again.';
+            placeholderText.textContent = 'Action failed. Please try again.';
             placeholderText.style.display = 'block';
             promptDisplay.style.display = 'none';
             createButton.disabled = false;
-            createButton.textContent = 'Forge Your Legacy';
+            createButton.textContent = selectedCharacter ? 'Update Hero' : 'Forge Your Legacy';
             characterGenerated = false;
             characterUrl = null;
+            // Ensure disabled fields are re-enabled on failure during edit
+            if (selectedCharacter) {
+                 document.getElementById('race-select').disabled = false;
+                 document.getElementById('class-select').disabled = false;
+            }
         }
     });
 }
