@@ -41,7 +41,10 @@
                 <h1>Create Your Hero</h1>
 
                 <div id="existing-characters-container" style="display: none;">
-                    <h2>Your Heroes</h2>
+                    <div class="existing-characters-header">
+                        <h2>Your Heroes</h2>
+                        <button id="create-new-hero-btn" class="secondary-button">Create New</button>
+                    </div>
                     <div id="existing-characters-list" class="character-carousel">
                         <!-- Character cards will be injected by JS -->
                     </div>
@@ -99,6 +102,9 @@
                                 <p>Forging character...</p>
                             </div>
                              <p class="placeholder-text">Your hero awaits...</p>
+                         </div>
+                         <div id="play-as-character-container" style="display: none;">
+                            <button id="play-as-character-btn">Enter Aetheron</button>
                          </div>
                          <div id="prompt-display" style="display: none;">
                              <h4>Hero's Essence</h4>

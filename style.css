@@ -227,6 +227,17 @@ nav a:hover {
     margin-bottom: 1rem;
 }
 
+.existing-characters-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 1rem;
+}
+
+.existing-characters-header h2 {
+    margin-bottom: 0;
+}
+
 .character-carousel {
     display: flex;
     gap: 1rem;
@@ -398,6 +409,33 @@ nav a:hover {
 .color-group input[type="color"]::-moz-color-swatch {
     border-radius: 3px;
     border: none;
+}
+
+#play-as-character-container {
+    margin-top: 1rem;
+}
+
+#play-as-character-btn {
+    font-family: var(--primary-font);
+    font-size: 1.1rem;
+    font-weight: 700;
+    color: #fff;
+    background-color: var(--primary-color);
+    padding: 0.7rem 1.5rem;
+    border-radius: 5px;
+    text-decoration: none;
+    text-transform: uppercase;
+    transition: all 0.3s ease;
+    border: 2px solid transparent;
+    box-shadow: 0 0 15px rgba(200, 155, 60, 0.4), inset 0 0 5px rgba(255, 255, 255, 0.2);
+    cursor: pointer;
+    width: 100%;
+}
+
+#play-as-character-btn:hover:not(:disabled) {
+    background-color: var(--primary-color-hover);
+    box-shadow: 0 0 25px rgba(220, 175, 80, 0.7), inset 0 0 10px rgba(255, 255, 255, 0.3);
+    transform: translateY(-2px);
 }
 
 #finalize-column {

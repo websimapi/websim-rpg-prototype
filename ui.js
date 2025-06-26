@@ -22,10 +22,56 @@ function setupTitleScreen() {
         document.querySelector('header').style.display = 'block'; 
 
         const currentUser = await window.websim.getCurrentUser();
-        room.collection('character_v1').filter({ username: currentUser.username }).subscribe(renderExistingCharacters);
+        if (currentUser) {
+            room.collection('character_v1').filter({ username: currentUser.username }).subscribe(renderExistingCharacters);
+        }
 
         startCreationMusic();
     }, { once: true });
+}
+
+function resetCreationForm() {
+    // Reset state
+    selectedCharacter = null;
+    characterGenerated = false;
+    characterUrl = null;
+    needsImageRegeneration = false;
+
+    // Deselect cards
+    document.querySelectorAll('.character-card.selected').forEach(c => c.classList.remove('selected'));
+
+    // Reset UI elements
+    const createButton = document.getElementById('create-character-btn');
+    const previewImage = document.getElementById('preview-image');
+    const promptDisplay = document.getElementById('prompt-display');
+    const placeholderText = document.querySelector('#character-preview .placeholder-text');
+    const spinnerContainer = document.querySelector('#character-preview .spinner-container');
+    const playAsContainer = document.getElementById('play-as-character-container');
+    const customGenderContainer = document.getElementById('gender-custom-container');
+
+    document.getElementById('character-creation-form').reset();
+    
+    // Explicitly reset color inputs to default values
+    document.getElementById('hair-color').value = '#C0C0C0';
+    document.getElementById('eye-color').value = '#5DADE2';
+    document.getElementById('skin-color').value = '#F5CBA7';
+    document.getElementById('top-color').value = '#922B21';
+    document.getElementById('bottom-color').value = '#212F3D';
+
+    customGenderContainer.style.display = 'none';
+    previewImage.style.display = 'none';
+    previewImage.src = '';
+    promptDisplay.style.display = 'none';
+    spinnerContainer.style.display = 'none';
+    placeholderText.style.display = 'block';
+    playAsContainer.style.display = 'none';
+
+    createButton.textContent = 'Forge Your Legacy';
+    createButton.dataset.id = '';
+    createButton.disabled = false;
+    
+    document.getElementById('race-select').disabled = false;
+    document.getElementById('class-select').disabled = false;
 }
 
 function renderExistingCharacters(characters) {
@@ -122,6 +168,12 @@ function populateFormForEdit(char) {
     createButton.textContent = 'Update Hero';
     createButton.dataset.id = char.id;
     createButton.disabled = false;
+
+    // Show and configure the "Enter Aetheron" button
+    const playAsContainer = document.getElementById('play-as-character-container');
+    const playAsButton = document.getElementById('play-as-character-btn');
+    playAsContainer.style.display = 'block';
+    playAsButton.onclick = () => initGame(char.imageUrl);
 }
 
 async function generateCharacterImage(data, existingCharacter) {
@@ -169,6 +221,18 @@ async function generateCharacterImage(data, existingCharacter) {
 }
 
 function setupCharacterCreation() {
+    // Add a form wrapper for easier reset
+    const creationColumns = document.querySelector('.creation-columns');
+    const form = document.createElement('form');
+    form.id = 'character-creation-form';
+    form.autocomplete = 'off';
+    while(creationColumns.firstChild) {
+        form.appendChild(creationColumns.firstChild);
+    }
+    creationColumns.appendChild(form);
+    form.addEventListener('submit', (e) => e.preventDefault());
+
+
     const createButton = document.getElementById('create-character-btn');
     const previewImage = document.getElementById('preview-image');
     const spinnerContainer = document.querySelector('#character-preview .spinner-container');
@@ -178,6 +242,9 @@ function setupCharacterCreation() {
     const genderSelect = document.getElementById('gender-select');
     const customGenderContainer = document.getElementById('gender-custom-container');
     const customGenderInput = document.getElementById('gender-custom-input');
+    const createNewHeroBtn = document.getElementById('create-new-hero-btn');
+
+    createNewHeroBtn.addEventListener('click', resetCreationForm);
 
     genderSelect.addEventListener('change', () => {
         if (genderSelect.value === 'Custom') customGenderContainer.style.display = 'block';
