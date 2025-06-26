@@ -109,13 +109,21 @@ nav a:hover {
     left: 0;
     width: 100%;
     height: 100%;
-    background: url('/background.png') no-repeat center center/cover;
     display: flex;
     align-items: center;
     justify-content: center;
     text-align: center;
     z-index: 2000;
     flex-direction: column;
+}
+
+#title-background-canvas {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 1; /* Place canvas behind content */
 }
 
 #title-screen::before {
@@ -125,12 +133,13 @@ nav a:hover {
     left: 0;
     width: 100%;
     height: 100%;
-    background: radial-gradient(ellipse at center, rgba(0,0,0,0.4) 0%, rgba(0,0,0,0.8) 100%);
+    background: radial-gradient(ellipse at center, rgba(0,0,0,0.1) 0%, rgba(0,0,0,0.4) 100%);
+    z-index: 2; /* Place gradient between canvas and content */
 }
 
 .title-content {
     position: relative;
-    z-index: 2;
+    z-index: 3; /* Ensure content is on top */
     display: flex;
     flex-direction: column;
     align-items: center;

@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { Water } from 'three/addons/objects/Water.js';
+import { Sky } from 'three/addons/objects/Sky.js';
 
 // --- Global Variables ---
 let scene, camera, renderer;
@@ -7,6 +9,7 @@ const playerSpeed = 10.0;
 const playerSize = 2;
 let keys = {};
 let gameStarted = false;
+let titleAnimId; // To control the title screen animation loop
 
 // --- Audio Variables ---
 let creationAudioContext;
@@ -41,10 +44,97 @@ manager.onError = (url) => {
     console.error('There was an error loading ' + url);
 };
 
+// --- Title Screen Scene ---
+let titleScene, titleCamera, titleRenderer, water, sky, sun;
+
+function initTitleScene() {
+    const canvas = document.getElementById('title-background-canvas');
+    if (!canvas) return;
+
+    titleScene = new THREE.Scene();
+
+    titleCamera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 1, 20000);
+    titleCamera.position.set(30, 30, 100);
+
+    titleRenderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true });
+    titleRenderer.setPixelRatio(window.devicePixelRatio);
+    titleRenderer.setSize(window.innerWidth, window.innerHeight);
+    titleRenderer.toneMapping = THREE.ACESFilmicToneMapping;
+    titleRenderer.toneMappingExposure = 0.5;
+
+    const waterGeometry = new THREE.PlaneGeometry(10000, 10000);
+    sun = new THREE.Vector3();
+
+    water = new Water(
+        waterGeometry, {
+            textureWidth: 512,
+            textureHeight: 512,
+            waterNormals: new THREE.TextureLoader().load('https://unpkg.com/three@0.160.0/examples/textures/waternormals.jpg', function(texture) {
+                texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+            }),
+            sunDirection: new THREE.Vector3(),
+            sunColor: 0xffffff,
+            waterColor: 0x001e0f,
+            distortionScale: 3.7,
+            fog: titleScene.fog !== undefined
+        }
+    );
+    water.rotation.x = -Math.PI / 2;
+    titleScene.add(water);
+
+    sky = new Sky();
+    sky.scale.setScalar(10000);
+    titleScene.add(sky);
+
+    const skyUniforms = sky.material.uniforms;
+    skyUniforms['turbidity'].value = 10;
+    skyUniforms['rayleigh'].value = 2;
+    skyUniforms['mieCoefficient'].value = 0.005;
+    skyUniforms['mieDirectionalG'].value = 0.8;
+
+    const pmremGenerator = new THREE.PMREMGenerator(titleRenderer);
+    let renderTarget;
+
+    function updateSun() {
+        const phi = THREE.MathUtils.degToRad(88); // 90 is horizon, 88 is just above
+        const theta = THREE.MathUtils.degToRad(180); // Fgrom behind camera
+
+        sun.setFromSphericalCoords(1, phi, theta);
+
+        sky.material.uniforms['sunPosition'].value.copy(sun);
+        water.material.uniforms['sunDirection'].value.copy(sun).normalize();
+
+        if (renderTarget !== undefined) renderTarget.dispose();
+        renderTarget = pmremGenerator.fromScene(sky);
+        titleScene.environment = renderTarget.texture;
+    }
+
+    updateSun();
+
+    window.addEventListener('resize', onTitleWindowResize);
+    animateTitleScene();
+}
+
+function onTitleWindowResize() {
+    titleCamera.aspect = window.innerWidth / window.innerHeight;
+    titleCamera.updateProjectionMatrix();
+    titleRenderer.setSize(window.innerWidth, window.innerHeight);
+}
+
+function animateTitleScene() {
+    titleAnimId = requestAnimationFrame(animateTitleScene);
+    water.material.uniforms['time'].value += 1.0 / 60.0;
+    titleRenderer.render(titleScene, titleCamera);
+}
+
 // --- Initialization ---
 function init(playerSpriteUrl) {
     if (creationAudioContext) { // Stop creation music when game starts
         stopCreationAudio();
+    }
+    // Stop title animation if it's running
+    if (titleAnimId) {
+        cancelAnimationFrame(titleAnimId);
     }
     
     document.getElementById('character-creation-screen').style.display = 'none';
@@ -105,6 +195,7 @@ function init(playerSpriteUrl) {
     scene.add(player);
 
     // Event Listeners
+    window.removeEventListener('resize', onTitleWindowResize); // Remove title-specific listener
     window.addEventListener('resize', onWindowResize, false);
     document.addEventListener('keydown', (event) => (keys[event.key.toLowerCase()] = true));
     document.addEventListener('keyup', (event) => (keys[event.key.toLowerCase()] = false));
@@ -275,11 +366,18 @@ function setupTitleScreen() {
     const titleScreen = document.getElementById('title-screen');
     const creationScreen = document.getElementById('character-creation-screen');
 
+    initTitleScene(); // Initialize the 3D background
+
     playButton.addEventListener('click', async () => {
         // Hide title, show creation
         titleScreen.style.display = 'none';
         creationScreen.style.display = 'flex';
-        document.querySelector('header').style.display = 'block'; // Make sure header is visible
+        document.querySelector('header').style.display = 'flex'; // Make sure header is visible
+
+        // Stop title animation loop
+        if (titleAnimId) {
+            cancelAnimationFrame(titleAnimId);
+        }
 
         // Start creation music
         const audioReady = await setupCreationAudio();
