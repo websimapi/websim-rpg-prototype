@@ -339,6 +339,11 @@ function setupCharacterCreation() {
             img.alt = `Preview of ${char.race} ${char.class}`;
             card.appendChild(img);
             
+            const nameplate = document.createElement('div');
+            nameplate.className = 'character-card-name';
+            nameplate.textContent = char.name || 'Unnamed Hero';
+            card.appendChild(nameplate);
+
             card.addEventListener('click', () => {
                 selectCharacter(char);
                 // Highlight selected card
@@ -351,7 +356,7 @@ function setupCharacterCreation() {
     };
 
     const creationInputs = document.querySelectorAll(
-        '#race-select, #class-select, #gender-select, #gender-custom-input, #hair-color, #eye-color, #skin-color, #top-color, #bottom-color, #top-pattern-input, #bottom-pattern-input'
+        '#character-name-input, #race-select, #class-select, #gender-select, #gender-custom-input, #hair-color, #eye-color, #skin-color, #top-color, #bottom-color, #top-pattern-input, #bottom-pattern-input'
     );
 
     let characterGenerated = false;
@@ -360,6 +365,7 @@ function setupCharacterCreation() {
     function resetToForge() {
         if (!characterGenerated) return;
 
+        document.getElementById('character-name-input').value = '';
         placeholderText.style.display = 'block';
         previewImage.style.display = 'none';
         previewImage.src = '';
@@ -379,6 +385,7 @@ function setupCharacterCreation() {
 
     function selectCharacter(char) {
         // Populate form
+        document.getElementById('character-name-input').value = char.name || '';
         document.getElementById('race-select').value = char.race || 'Human';
         document.getElementById('class-select').value = char.class || 'Knight';
 
@@ -422,6 +429,15 @@ function setupCharacterCreation() {
             return;
         }
 
+        const nameInput = document.getElementById('character-name-input');
+        const characterName = nameInput.value.trim();
+
+        if (!characterName) {
+            alert("Please give your hero a name.");
+            nameInput.focus();
+            return;
+        }
+
         // Show spinner, hide placeholder/image
         spinnerContainer.style.display = 'flex';
         placeholderText.style.display = 'none';
@@ -429,7 +445,6 @@ function setupCharacterCreation() {
         promptDisplay.style.display = 'none';
         createButton.disabled = true;
         createButton.textContent = 'FORGING...';
-
 
         // 1. Collect all data from inputs
         const race = document.getElementById('race-select').value;
@@ -494,6 +509,7 @@ function setupCharacterCreation() {
 
             // Save character to the database
             await room.collection('character_v1').create({
+                name: characterName,
                 race,
                 class: charClass,
                 gender,
@@ -507,7 +523,6 @@ function setupCharacterCreation() {
                 prompt,
                 imageUrl: characterUrl,
             });
-
 
             // 4. Show preview and update button to "Enter" state
             previewImage.src = characterUrl;
