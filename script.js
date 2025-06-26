@@ -505,8 +505,11 @@ function setupCharacterCreation() {
         const bottomPattern = document.getElementById('bottom-pattern-input').value;
 
         try {
-            // Determine if we need to regenerate the image
             const isUpdate = !!createButton.dataset.id;
+            let newImageUrl;
+            let finalPrompt;
+
+            // Determine if we need to regenerate the image
             if (!isUpdate || (isUpdate && needsImageRegeneration)) {
                 // New step: Get color names from hex codes
                 const colorHexes = { hairColor, eyeColor, skinColor, topColor, bottomColor };
@@ -543,18 +546,18 @@ function setupCharacterCreation() {
                 if (bottomPattern) prompt += ` with ${bottomPattern}`;
                 prompt += `.`;
 
-                const finalPrompt = prompt;
+                finalPrompt = prompt;
                 
                 // Generate the image
                 const imageGenResult = await websim.imageGen({ prompt: finalPrompt, transparent: true, aspect_ratio: "1:1" });
                 const response = await fetch(imageGenResult.url);
                 const blob = await response.blob();
                 const file = new File([blob], "character_sprite.png", { type: "image/png" });
-                const newImageUrl = await websim.upload(file);
+                newImageUrl = await websim.upload(file);
             } else {
                 // No regeneration needed, just use existing image and prompt
-                const finalPrompt = selectedCharacter.prompt;
-                const newImageUrl = selectedCharacter.imageUrl;
+                finalPrompt = selectedCharacter.prompt;
+                newImageUrl = selectedCharacter.imageUrl;
             }
 
             characterUrl = newImageUrl;
