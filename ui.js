@@ -136,7 +136,8 @@ function populateFormForEdit(char) {
     const customGenderInput = document.getElementById('gender-custom-input');
     const previewImage = document.getElementById('preview-image');
     const promptText = document.getElementById('prompt-text');
-    const promptDisplay = document.getElementById('prompt-display');
+    const essenceContainer = document.getElementById('essence-container');
+    const promptDisplay = document.querySelector('#prompt-display');
     const placeholderText = document.querySelector('#character-preview .placeholder-text');
     const spinnerContainer = document.querySelector('#character-preview .spinner-container');
 
@@ -169,8 +170,7 @@ function populateFormForEdit(char) {
     previewImage.src = char.imageUrl;
     previewImage.style.display = 'block';
     promptText.textContent = char.prompt;
-    promptDisplay.style.display = 'block';
-    essenceContainer.style.display = 'block';
+    promptDisplay.parentElement.style.display = 'block'; // Use parent for visibility
     placeholderText.style.display = 'none';
     spinnerContainer.style.display = 'none';
     createButton.textContent = 'Update Hero';
@@ -233,12 +233,16 @@ function setupCharacterCreation() {
 
     const createButton = document.getElementById('create-character-btn');
     const previewImage = document.getElementById('preview-image');
-    const promptDisplay = document.getElementById('prompt-display');
+    const promptText = document.getElementById('prompt-text');
+    const promptDisplay = document.querySelector('#prompt-display');
     const placeholderText = document.querySelector('#character-preview .placeholder-text');
     const spinnerContainer = document.querySelector('#character-preview .spinner-container');
     const playAsButton = document.getElementById('play-as-character-btn');
+    const genderSelect = document.getElementById('gender-select');
     const customGenderContainer = document.getElementById('gender-custom-container');
+    const customGenderInput = document.getElementById('gender-custom-input');
     const essenceContainer = document.getElementById('essence-container');
+    const createNewHeroBtn = document.getElementById('create-new-hero-btn');
 
     createNewHeroBtn.addEventListener('click', resetCreationForm);
 
@@ -284,8 +288,7 @@ function setupCharacterCreation() {
         spinnerContainer.style.display = 'flex';
         placeholderText.style.display = 'none';
         previewImage.style.display = 'none';
-        promptDisplay.style.display = 'none';
-        essenceContainer.style.display = 'none';
+        promptDisplay.parentElement.style.display = 'none';
         createButton.disabled = true;
         createButton.textContent = 'FORGING...';
 
@@ -327,7 +330,7 @@ function setupCharacterCreation() {
             previewImage.src = characterUrl;
             previewImage.style.display = 'block';
             promptText.textContent = finalPrompt;
-            promptDisplay.style.display = 'block';
+            promptDisplay.parentElement.style.display = 'block';
             essenceContainer.style.display = 'block';
             spinnerContainer.style.display = 'none';
             createButton.disabled = false;
