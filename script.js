@@ -298,6 +298,7 @@ function setupTitleScreen() {
 
 function setupCharacterCreation() {
     const createButton = document.getElementById('create-character-btn');
+    const resetButton = document.getElementById('reset-character-btn');
     const previewImage = document.getElementById('preview-image');
     const spinnerContainer = document.querySelector('#character-preview .spinner-container');
     const placeholderText = document.querySelector('#character-preview .placeholder-text');
@@ -373,13 +374,30 @@ function setupCharacterCreation() {
     function resetToForge() {
          // If we were editing, fully reset to creation mode
         if (selectedCharacter) {
-            document.getElementById('race-select').disabled = false;
-            document.getElementById('class-select').disabled = false;
             document.querySelectorAll('.character-card').forEach(c => c.classList.remove('selected'));
             selectedCharacter = null;
         }
 
+        // Re-enable fields
+        document.getElementById('race-select').disabled = false;
+        document.getElementById('class-select').disabled = false;
+        
+        // Reset form values
         document.getElementById('character-name-input').value = '';
+        document.getElementById('race-select').value = 'Human';
+        document.getElementById('class-select').value = 'Knight';
+        document.getElementById('gender-select').value = 'Male';
+        document.getElementById('gender-custom-container').style.display = 'none';
+        document.getElementById('gender-custom-input').value = '';
+        document.getElementById('hair-color').value = '#C0C0C0';
+        document.getElementById('eye-color').value = '#5DADE2';
+        document.getElementById('skin-color').value = '#F5CBA7';
+        document.getElementById('top-color').value = '#922B21';
+        document.getElementById('bottom-color').value = '#212F3D';
+        document.getElementById('top-pattern-input').value = '';
+        document.getElementById('bottom-pattern-input').value = '';
+
+
         placeholderText.style.display = 'block';
         previewImage.style.display = 'none';
         previewImage.src = '';
@@ -388,10 +406,14 @@ function setupCharacterCreation() {
         createButton.textContent = 'Forge Your Legacy';
         createButton.dataset.id = '';
         createButton.disabled = false;
+        resetButton.style.display = 'none';
         characterGenerated = false;
         characterUrl = null;
         needsImageRegeneration = false; // Reset flag
     }
+
+    resetButton.addEventListener('click', resetToForge);
+
 
     creationInputs.forEach(input => {
         // A change to any input while not in "play" mode should reset to "forge" mode.
@@ -424,21 +446,17 @@ function setupCharacterCreation() {
         document.getElementById('character-name-input').value = char.name || '';
         document.getElementById('race-select').value = char.race || 'Human';
         document.getElementById('class-select').value = char.class || 'Knight';
-
-        // Disable fields that cannot be edited
-        document.getElementById('race-select').disabled = true;
-        document.getElementById('class-select').disabled = true;
-
-        const standardGenders = ['Male', 'Female', 'Non-binary', 'Agender'];
-        if (standardGenders.includes(char.gender)) {
+        document.getElementById('gender-select').value = char.gender || 'Male';
+        document.getElementById('gender-custom-container').style.display = 'none';
+        document.getElementById('gender-custom-input').value = '';
+        if (char.gender === 'Custom') {
+            genderSelect.value = 'Custom';
+            customGenderContainer.style.display = 'block';
+            customGenderInput.value = char.gender || '';
+        } else if (['Male', 'Female', 'Non-binary', 'Agender'].includes(char.gender)) {
             genderSelect.value = char.gender;
             customGenderContainer.style.display = 'none';
-        } else {
-            genderSelect.value = 'Custom';
-            customGenderInput.value = char.gender || '';
-            customGenderContainer.style.display = 'block';
         }
-
         document.getElementById('hair-color').value = char.hairColor || '#C0C0C0';
         document.getElementById('eye-color').value = char.eyeColor || '#5DADE2';
         document.getElementById('skin-color').value = char.skinColor || '#F5CBA7';
@@ -462,6 +480,7 @@ function setupCharacterCreation() {
         createButton.textContent = 'Update Hero';
         createButton.dataset.id = char.id; // Store ID for update
         createButton.disabled = false;
+        resetButton.style.display = 'inline-block';
         needsImageRegeneration = false; // Reset flag on new selection
     }
 
@@ -595,6 +614,7 @@ function setupCharacterCreation() {
             spinnerContainer.style.display = 'none';
             createButton.disabled = false;
             createButton.textContent = 'Enter Aetheron';
+            resetButton.style.display = 'inline-block';
             characterGenerated = true;
             
             // Re-enable race/class if they were disabled for editing
@@ -610,6 +630,7 @@ function setupCharacterCreation() {
             promptDisplay.style.display = 'none';
             createButton.disabled = false;
             createButton.textContent = selectedCharacter ? 'Update Hero' : 'Forge Your Legacy';
+            resetButton.style.display = selectedCharacter ? 'inline-block' : 'none';
             characterGenerated = false;
             characterUrl = null;
             // Ensure disabled fields are re-enabled on failure during edit
