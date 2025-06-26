@@ -3,13 +3,11 @@
 
 console.log("Hello from main.js!");
 
-// The error message indicates an issue with importing 'websim'.
-// The import map in index.html should fix this.
-// Let's add an example import to confirm.
+// The error message indicates an issue with resolving the 'websim' module specifier.
+// To fix this, we'll import directly from the CDN URL instead of using an import map.
 try {
-    const websim = await import('websim');
+    const websim = await import('https://unpkg.com/websim@0.1.0/dist/websim.js');
     console.log("Successfully imported 'websim'", websim);
 } catch (e) {
-    console.error("Failed to import 'websim'. Please ensure the import map in index.html is correct.", e);
+    console.error("Failed to import 'websim'.", e);
 }
-
