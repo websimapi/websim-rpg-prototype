@@ -170,6 +170,7 @@ function populateFormForEdit(char) {
     previewImage.style.display = 'block';
     promptText.textContent = char.prompt;
     promptDisplay.style.display = 'block';
+    essenceContainer.style.display = 'block';
     placeholderText.style.display = 'none';
     spinnerContainer.style.display = 'none';
     createButton.textContent = 'Update Hero';
@@ -232,15 +233,12 @@ function setupCharacterCreation() {
 
     const createButton = document.getElementById('create-character-btn');
     const previewImage = document.getElementById('preview-image');
-    const spinnerContainer = document.querySelector('#character-preview .spinner-container');
-    const placeholderText = document.querySelector('#character-preview .placeholder-text');
     const promptDisplay = document.getElementById('prompt-display');
-    const promptText = document.getElementById('prompt-text');
-    const genderSelect = document.getElementById('gender-select');
-    const customGenderContainer = document.getElementById('gender-custom-container');
-    const customGenderInput = document.getElementById('gender-custom-input');
-    const createNewHeroBtn = document.getElementById('create-new-hero-btn');
+    const placeholderText = document.querySelector('#character-preview .placeholder-text');
+    const spinnerContainer = document.querySelector('#character-preview .spinner-container');
     const playAsButton = document.getElementById('play-as-character-btn');
+    const customGenderContainer = document.getElementById('gender-custom-container');
+    const essenceContainer = document.getElementById('essence-container');
 
     createNewHeroBtn.addEventListener('click', resetCreationForm);
 
@@ -287,6 +285,7 @@ function setupCharacterCreation() {
         placeholderText.style.display = 'none';
         previewImage.style.display = 'none';
         promptDisplay.style.display = 'none';
+        essenceContainer.style.display = 'none';
         createButton.disabled = true;
         createButton.textContent = 'FORGING...';
 
@@ -329,6 +328,7 @@ function setupCharacterCreation() {
             previewImage.style.display = 'block';
             promptText.textContent = finalPrompt;
             promptDisplay.style.display = 'block';
+            essenceContainer.style.display = 'block';
             spinnerContainer.style.display = 'none';
             createButton.disabled = false;
             createButton.textContent = 'Update Hero';
