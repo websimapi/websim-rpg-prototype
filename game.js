@@ -9,6 +9,8 @@ const playerSize = 2;
 let keys = {};
 let gameStarted = false;
 
+let lastHorizontalDirection = 'left'; // 'left' or 'right'
+
 const manager = new THREE.LoadingManager();
 const textureLoader = new THREE.TextureLoader(manager);
 
@@ -49,15 +51,17 @@ function updatePlayer(deltaTime) {
     if (keys['s']) playerVelocity.z += 1;
     if (keys['a']) {
         playerVelocity.x -= 1;
-        if (player.scale.x > 0) {
-            player.scale.x = -player.scale.x; // Flip to face left
-        }
+        lastHorizontalDirection = 'left';
     }
     if (keys['d']) {
         playerVelocity.x += 1;
-        if (player.scale.x < 0) {
-            player.scale.x = -player.scale.x; // Flip to face right
-        }
+        lastHorizontalDirection = 'right';
+    }
+
+    if (lastHorizontalDirection === 'right') {
+        player.scale.x = -playerSize;
+    } else {
+        player.scale.x = playerSize;
     }
 
     if (playerVelocity.length() > 0) {
