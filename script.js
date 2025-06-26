@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 
+const room = new WebsimSocket();
+
 // --- Global Variables ---
 let scene, camera, renderer;
 let player, playerVelocity = new THREE.Vector3();
@@ -7,11 +9,6 @@ const playerSpeed = 10.0;
 const playerSize = 2;
 let keys = {};
 let gameStarted = false;
-
-// Title screen 3D scene variables
-let titleScene, titleCamera, titleRenderer;
-let water, clouds = [];
-let titleAnimationId;
 
 // --- Audio Variables ---
 let creationAudioContext;
@@ -45,311 +42,6 @@ manager.onLoad = () => {
 manager.onError = (url) => {
     console.error('There was an error loading ' + url);
 };
-
-// --- Title Screen 3D Scene ---
-function initTitleScene() {
-    const titleCanvas = document.getElementById('title-canvas');
-    
-    // Scene
-    titleScene = new THREE.Scene();
-    
-    // Camera
-    titleCamera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
-    titleCamera.position.set(0, 8, 15);
-    titleCamera.lookAt(0, 0, 0);
-    
-    // Renderer
-    titleRenderer = new THREE.WebGLRenderer({ canvas: titleCanvas, antialias: true, alpha: true });
-    titleRenderer.setSize(window.innerWidth, window.innerHeight);
-    titleRenderer.setPixelRatio(window.devicePixelRatio);
-    titleRenderer.shadowMap.enabled = true;
-    titleRenderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    
-    // Enhanced Sky with gradient
-    const skyGeometry = new THREE.SphereGeometry(200, 32, 32);
-    const skyMaterial = new THREE.ShaderMaterial({
-        uniforms: {
-            time: { value: 0 },
-            sunDirection: { value: new THREE.Vector3(0.5, 0.3, 0.8) }
-        },
-        side: THREE.BackSide,
-        vertexShader: `
-            varying vec3 vWorldPosition;
-            void main() {
-                vec4 worldPosition = modelMatrix * vec4(position, 1.0);
-                vWorldPosition = worldPosition.xyz;
-                gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-            }
-        `,
-        fragmentShader: `
-            uniform float time;
-            uniform vec3 sunDirection;
-            varying vec3 vWorldPosition;
-            
-            void main() {
-                vec3 direction = normalize(vWorldPosition);
-                float sunset = max(0.0, dot(direction, sunDirection));
-                
-                // Sky gradient from horizon to zenith
-                float horizonFactor = 1.0 - abs(direction.y);
-                
-                // Sunset colors
-                vec3 horizonColor = mix(
-                    vec3(1.0, 0.6, 0.3), // Orange
-                    vec3(0.9, 0.4, 0.6), // Pink
-                    sunset * horizonFactor
-                );
-                
-                vec3 zenithColor = mix(
-                    vec3(0.1, 0.3, 0.8), // Blue
-                    vec3(0.2, 0.1, 0.4), // Purple
-                    sunset * 0.5
-                );
-                
-                vec3 skyColor = mix(zenithColor, horizonColor, horizonFactor);
-                
-                // Add sun glow
-                float sunGlow = pow(max(0.0, dot(direction, sunDirection)), 8.0);
-                skyColor += vec3(1.0, 0.9, 0.7) * sunGlow * 0.5;
-                
-                gl_FragColor = vec4(skyColor, 1.0);
-            }
-        `
-    });
-    const sky = new THREE.Mesh(skyGeometry, skyMaterial);
-    titleScene.add(sky);
-    
-    // Sun
-    const sunGeometry = new THREE.SphereGeometry(3, 16, 16);
-    const sunMaterial = new THREE.MeshBasicMaterial({
-        color: 0xFFFACD,
-        emissive: 0xFFD700,
-        emissiveIntensity: 0.8
-    });
-    const sun = new THREE.Mesh(sunGeometry, sunMaterial);
-    sun.position.set(30, 15, 40);
-    titleScene.add(sun);
-    
-    // Enhanced Lighting
-    const ambientLight = new THREE.AmbientLight(0x404080, 0.4);
-    titleScene.add(ambientLight);
-    
-    const sunLight = new THREE.DirectionalLight(0xFFE4B5, 1.2);
-    sunLight.position.copy(sun.position);
-    sunLight.castShadow = true;
-    sunLight.shadow.mapSize.width = 2048;
-    sunLight.shadow.mapSize.height = 2048;
-    sunLight.shadow.camera.near = 0.5;
-    sunLight.shadow.camera.far = 500;
-    titleScene.add(sunLight);
-    
-    // Enhanced Ocean
-    const oceanGeometry = new THREE.PlaneGeometry(200, 200, 128, 128);
-    const oceanMaterial = new THREE.ShaderMaterial({
-        uniforms: {
-            time: { value: 0 },
-            sunDirection: { value: new THREE.Vector3(0.5, 0.3, 0.8) },
-            cameraPosition: { value: titleCamera.position }
-        },
-        transparent: true,
-        vertexShader: `
-            uniform float time;
-            varying vec3 vPosition;
-            varying vec3 vNormal;
-            varying vec2 vUv;
-            
-            // Simple noise function
-            float noise(vec2 p) {
-                return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
-            }
-            
-            void main() {
-                vUv = uv;
-                vPosition = position;
-                
-                // Create wave animation
-                float wave1 = sin(position.x * 0.1 + time * 2.0) * 0.5;
-                float wave2 = sin(position.z * 0.15 + time * 1.5) * 0.3;
-                float wave3 = sin((position.x + position.z) * 0.08 + time * 2.5) * 0.2;
-                
-                vec3 newPosition = position;
-                newPosition.y += wave1 + wave2 + wave3;
-                
-                // Calculate normal for lighting
-                float dx = cos(position.x * 0.1 + time * 2.0) * 0.05;
-                float dz = cos(position.z * 0.15 + time * 1.5) * 0.045;
-                vNormal = normalize(vec3(-dx, 1.0, -dz));
-                
-                gl_Position = projectionMatrix * modelViewMatrix * vec4(newPosition, 1.0);
-                vPosition = newPosition;
-            }
-        `,
-        fragmentShader: `
-            uniform float time;
-            uniform vec3 sunDirection;
-            uniform vec3 cameraPosition;
-            varying vec3 vPosition;
-            varying vec3 vNormal;
-            varying vec2 vUv;
-            
-            void main() {
-                vec3 normal = normalize(vNormal);
-                vec3 viewDirection = normalize(cameraPosition - vPosition);
-                
-                // Water colors
-                vec3 deepWater = vec3(0.0, 0.2, 0.4);
-                vec3 shallowWater = vec3(0.0, 0.4, 0.6);
-                
-                // Fresnel effect
-                float fresnel = pow(1.0 - max(0.0, dot(normal, viewDirection)), 2.0);
-                
-                // Sun reflection
-                vec3 reflectedSun = reflect(-sunDirection, normal);
-                float sunReflection = pow(max(0.0, dot(reflectedSun, viewDirection)), 32.0);
-                
-                // Foam effect
-                float foam = smoothstep(0.4, 0.8, vPosition.y + 0.5);
-                
-                vec3 waterColor = mix(deepWater, shallowWater, fresnel);
-                waterColor += vec3(1.0, 0.9, 0.7) * sunReflection * 0.8;
-                waterColor += vec3(1.0) * foam * 0.3;
-                
-                float alpha = 0.85 + fresnel * 0.15;
-                
-                gl_FragColor = vec4(waterColor, alpha);
-            }
-        `
-    });
-    
-    water = new THREE.Mesh(oceanGeometry, oceanMaterial);
-    water.rotation.x = -Math.PI / 2;
-    water.position.y = -2;
-    water.receiveShadow = true;
-    titleScene.add(water);
-    
-    // Enhanced Clouds
-    createEnhancedClouds();
-    
-    // Start animation
-    animateTitleScene();
-}
-
-function createEnhancedClouds() {
-    for (let i = 0; i < 15; i++) {
-        // Create cloud group for more complex shapes
-        const cloudGroup = new THREE.Group();
-        
-        // Multiple spheres for more realistic cloud shapes
-        for (let j = 0; j < 3 + Math.floor(Math.random() * 4); j++) {
-            const size = 1.5 + Math.random() * 2.5;
-            const cloudGeometry = new THREE.SphereGeometry(size, 16, 12);
-            const cloudMaterial = new THREE.MeshLambertMaterial({
-                color: 0xffffff,
-                transparent: true,
-                opacity: 0.8 + Math.random() * 0.2,
-                emissive: 0x222244,
-                emissiveIntensity: 0.1
-            });
-            
-            const cloudPart = new THREE.Mesh(cloudGeometry, cloudMaterial);
-            cloudPart.position.set(
-                (Math.random() - 0.5) * 6,
-                (Math.random() - 0.5) * 2,
-                (Math.random() - 0.5) * 6
-            );
-            cloudPart.castShadow = true;
-            cloudGroup.add(cloudPart);
-        }
-        
-        cloudGroup.position.set(
-            (Math.random() - 0.5) * 120,
-            12 + Math.random() * 20,
-            (Math.random() - 0.5) * 120
-        );
-        
-        cloudGroup.userData = {
-            speed: 0.01 + Math.random() * 0.02,
-            direction: Math.random() * Math.PI * 2,
-            bobSpeed: 0.5 + Math.random() * 0.5,
-            bobAmount: 0.5 + Math.random() * 0.5
-        };
-        
-        clouds.push(cloudGroup);
-        titleScene.add(cloudGroup);
-    }
-}
-
-function animateTitleScene() {
-    titleAnimationId = requestAnimationFrame(animateTitleScene);
-    
-    const time = Date.now() * 0.001;
-    
-    // Update sky shader
-    if (titleScene.children.find(child => child.material && child.material.uniforms)) {
-        const skyMesh = titleScene.children.find(child => child.material && child.material.uniforms && child.material.uniforms.time);
-        if (skyMesh) {
-            skyMesh.material.uniforms.time.value = time;
-        }
-    }
-    
-    // Update ocean shader
-    if (water && water.material.uniforms) {
-        water.material.uniforms.time.value = time;
-        water.material.uniforms.cameraPosition.value.copy(titleCamera.position);
-    }
-    
-    // Animate enhanced clouds
-    clouds.forEach(cloudGroup => {
-        // Move clouds
-        cloudGroup.position.x += Math.cos(cloudGroup.userData.direction) * cloudGroup.userData.speed;
-        cloudGroup.position.z += Math.sin(cloudGroup.userData.direction) * cloudGroup.userData.speed;
-        
-        // Wrap around
-        if (cloudGroup.position.x > 60) cloudGroup.position.x = -60;
-        if (cloudGroup.position.x < -60) cloudGroup.position.x = 60;
-        if (cloudGroup.position.z > 60) cloudGroup.position.z = -60;
-        if (cloudGroup.position.z < -60) cloudGroup.position.z = 60;
-        
-        // Gentle bobbing
-        cloudGroup.position.y += Math.sin(time * cloudGroup.userData.bobSpeed + cloudGroup.position.x * 0.05) * 0.02 * cloudGroup.userData.bobAmount;
-        
-        // Slow rotation
-        cloudGroup.rotation.y += 0.001;
-    });
-    
-    // Gentle camera movement
-    titleCamera.position.x = Math.sin(time * 0.1) * 2;
-    titleCamera.position.y = 8 + Math.sin(time * 0.15) * 1;
-    titleCamera.lookAt(0, 0, 0);
-    
-    // Render
-    titleRenderer.render(titleScene, titleCamera);
-}
-
-function cleanupTitleScene() {
-    if (titleAnimationId) {
-        cancelAnimationFrame(titleAnimationId);
-        titleAnimationId = null;
-    }
-    
-    if (titleRenderer) {
-        titleRenderer.dispose();
-        titleRenderer = null;
-    }
-    
-    clouds = [];
-    water = null;
-    titleScene = null;
-    titleCamera = null;
-}
-
-function onTitleWindowResize() {
-    if (titleCamera && titleRenderer) {
-        titleCamera.aspect = window.innerWidth / window.innerHeight;
-        titleCamera.updateProjectionMatrix();
-        titleRenderer.setSize(window.innerWidth, window.innerHeight);
-    }
-}
 
 // --- Initialization ---
 function init(playerSpriteUrl) {
@@ -585,17 +277,7 @@ function setupTitleScreen() {
     const titleScreen = document.getElementById('title-screen');
     const creationScreen = document.getElementById('character-creation-screen');
 
-    // Initialize title scene
-    initTitleScene();
-    
-    // Add resize listener for title scene
-    window.addEventListener('resize', onTitleWindowResize);
-
     playButton.addEventListener('click', async () => {
-        // Clean up title scene
-        cleanupTitleScene();
-        window.removeEventListener('resize', onTitleWindowResize);
-        
         // Hide title, show creation
         titleScreen.style.display = 'none';
         creationScreen.style.display = 'flex';
@@ -718,12 +400,36 @@ function setupCharacterCreation() {
             prompt += `. The style is a clean 2D vector drawing with clear outlines, suitable for a sprite in a game. Photorealistic details.`;
             
             // 3. Generate the image
-            const result = await websim.imageGen({
+            const imageGenResult = await websim.imageGen({
                 prompt: prompt,
                 transparent: true,
                 aspect_ratio: "1:1"
             });
-            characterUrl = result.url;
+            
+            // Upload the generated image to get a persistent URL
+            const response = await fetch(imageGenResult.url);
+            const imageBlob = await response.blob();
+            const imageFile = new File([imageBlob], "character.png", { type: "image/png" });
+            const uploadedImageUrl = await websim.upload(imageFile);
+            
+            characterUrl = uploadedImageUrl;
+
+            // Save character to the database
+            await room.collection('character_v1').create({
+                race,
+                class: charClass,
+                gender,
+                hairColor,
+                eyeColor,
+                skinColor,
+                topColor,
+                bottomColor,
+                topPattern,
+                bottomPattern,
+                prompt,
+                imageUrl: characterUrl,
+            });
+
 
             // 4. Show preview and update button to "Enter" state
             previewImage.src = characterUrl;
