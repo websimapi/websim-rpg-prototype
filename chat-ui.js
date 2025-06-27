@@ -3,8 +3,8 @@ import { playTTS } from './audio.js';
 const room = new WebsimSocket();
 
 let autoPlayEnabled = false;
-let audioQueue = [];
-let isPlayingAudio = false;
+let autoPlayQueue = [];
+let isAutoPlaying = false;
 
 function setupChat() {
     const chatForm = document.getElementById('chat-form');
@@ -16,27 +16,23 @@ function setupChat() {
     const chatCollapseButton = document.getElementById('chat-collapse-button');
     const voiceMessageBtn = document.getElementById('voice-message-btn');
 
-    // Add auto play toggle to chat header
-    const chatHeader = document.getElementById('chat-header');
-    const headerTitle = chatHeader.querySelector('span');
-    const headerControls = document.createElement('div');
-    headerControls.className = 'chat-header-controls';
-    
+    // Create auto-play toggle button
     const autoPlayToggle = document.createElement('button');
     autoPlayToggle.className = 'auto-play-toggle';
-    autoPlayToggle.title = 'Auto Play Messages';
-    autoPlayToggle.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>`;
-    
+    autoPlayToggle.title = 'Auto-play messages';
+    autoPlayToggle.textContent = 'Auto-play';
     autoPlayToggle.addEventListener('click', () => {
         autoPlayEnabled = !autoPlayEnabled;
         autoPlayToggle.classList.toggle('active', autoPlayEnabled);
-        autoPlayToggle.title = autoPlayEnabled ? 'Disable Auto Play' : 'Auto Play Messages';
+        autoPlayToggle.title = autoPlayEnabled ? 'Auto-play enabled' : 'Auto-play disabled';
     });
 
+    // Add controls container to header
+    const chatHeader = document.getElementById('chat-header');
+    const headerControls = document.createElement('div');
+    headerControls.className = 'chat-header-controls';
     headerControls.appendChild(autoPlayToggle);
     headerControls.appendChild(chatCollapseButton);
-    
-    chatHeader.removeChild(chatCollapseButton);
     chatHeader.appendChild(headerControls);
 
     // Toggle the entire chat window visibility
@@ -156,7 +152,7 @@ function setupChat() {
                 const ttsButton = document.createElement('button');
                 ttsButton.className = 'tts-button icon-button';
                 ttsButton.title = 'Read Aloud';
-                ttsButton.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"></path></svg>`;
+                ttsButton.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"></path></svg>`;
                 ttsButton.onclick = () => {
                     ttsButton.disabled = true;
                     playTTS(text, voiceUrl).finally(() => {
@@ -165,10 +161,9 @@ function setupChat() {
                 };
                 messageElement.appendChild(ttsButton);
 
-                // Auto play if enabled
-                if (autoPlayEnabled) {
-                    audioQueue.push({ text, voiceUrl });
-                    processAudioQueue();
+                // Add to auto-play queue if enabled and not from current user
+                if (autoPlayEnabled && clientId !== room.clientId) {
+                    addToAutoPlayQueue(text, voiceUrl);
                 }
             }
             
@@ -204,7 +199,7 @@ function setupChat() {
             const playButton = document.createElement('button');
             playButton.className = 'tts-button icon-button';
             playButton.title = 'Play Voice Message';
-            playButton.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>`;
+            playButton.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>`;
             playButton.onclick = () => {
                 playButton.disabled = true;
                 playVoiceMessage(audioUrl, clientId).finally(() => {
@@ -212,11 +207,10 @@ function setupChat() {
                 });
             };
             messageElement.appendChild(playButton);
-            
-            // Auto play if enabled
-            if (autoPlayEnabled) {
-                audioQueue.push({ audioUrl, clientId });
-                processAudioQueue();
+
+            // Add to auto-play queue if enabled and not from current user
+            if (autoPlayEnabled && clientId !== room.clientId) {
+                addToAutoPlayQueue(null, null, audioUrl, clientId);
             }
             
             chatMessagesContainer.prepend(messageElement);
@@ -239,29 +233,34 @@ function setupChat() {
     chatCollapseButton.title = 'Hide Chat History';
 }
 
-function processAudioQueue() {
-    if (isPlayingAudio || audioQueue.length === 0) {
+function addToAutoPlayQueue(text, voiceUrl, audioUrl = null, clientId = null) {
+    autoPlayQueue.push({ text, voiceUrl, audioUrl, clientId });
+    processAutoPlayQueue();
+}
+
+function processAutoPlayQueue() {
+    if (isAutoPlaying || autoPlayQueue.length === 0 || !autoPlayEnabled) {
         return;
     }
 
-    const audioItem = audioQueue.shift();
-    isPlayingAudio = true;
+    const nextItem = autoPlayQueue.shift();
+    isAutoPlaying = true;
 
-    if (audioItem.audioUrl) {
-        // Voice message
-        playVoiceMessage(audioItem.audioUrl, audioItem.clientId).finally(() => {
-            isPlayingAudio = false;
-            processAudioQueue();
+    if (nextItem.audioUrl) {
+        // Play voice message
+        playVoiceMessage(nextItem.audioUrl, nextItem.clientId).finally(() => {
+            isAutoPlaying = false;
+            setTimeout(() => processAutoPlayQueue(), 500); // Brief delay between messages
         });
-    } else if (audioItem.text && audioItem.voiceUrl) {
-        // TTS message
-        playTTS(audioItem.text, audioItem.voiceUrl).finally(() => {
-            isPlayingAudio = false;
-            processAudioQueue();
+    } else if (nextItem.text && nextItem.voiceUrl) {
+        // Play TTS message
+        playTTS(nextItem.text, nextItem.voiceUrl).finally(() => {
+            isAutoPlaying = false;
+            setTimeout(() => processAutoPlayQueue(), 500); // Brief delay between messages
         });
     } else {
-        isPlayingAudio = false;
-        processAudioQueue();
+        isAutoPlaying = false;
+        processAutoPlayQueue();
     }
 }
 
