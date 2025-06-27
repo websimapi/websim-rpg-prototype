@@ -374,7 +374,8 @@ function setupChat() {
         // If we are closing the chat, also remove the fully expanded state
         if (!uiOverlay.classList.contains('expanded')) {
             uiOverlay.classList.remove('fully-expanded');
-            chatExpandMoreButton.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-chevron-up"><polyline points="6 9 12 15 18 9"></polyline></svg>`;
+            // Reset to up arrow
+            chatExpandMoreButton.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-chevron-up"><polyline points="18 15 12 9 6 15"></polyline></svg>`;
         }
 
         if (uiOverlay.classList.contains('expanded')) {
@@ -387,8 +388,10 @@ function setupChat() {
     chatExpandMoreButton.addEventListener('click', () => {
         uiOverlay.classList.toggle('fully-expanded');
         if(uiOverlay.classList.contains('fully-expanded')) {
+             // Show down arrow when fully expanded, to indicate it can be collapsed
              chatExpandMoreButton.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-chevron-down"><polyline points="6 9 12 15 18 9"></polyline></svg>`;
         } else {
+            // Show up arrow when collapsed, to indicate it can be expanded
             chatExpandMoreButton.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-chevron-up"><polyline points="18 15 12 9 6 15"></polyline></svg>`;
         }
     });
