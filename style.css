@@ -113,7 +113,6 @@ canvas {
     position: absolute;
     bottom: 15px;
     left: 15px;
-    pointer-events: all; /* Capture clicks within the chat area */
     display: flex;
     align-items: flex-end;
     gap: 10px;
@@ -133,6 +132,7 @@ canvas {
     transition: all 0.3s ease-in-out;
     transform-origin: bottom left;
     height: auto; /* Allow height to be determined by content */
+    pointer-events: all; /* Capture events on the window itself */
 }
 
 #chat-window.expanded {
@@ -177,6 +177,7 @@ canvas {
     align-items: center;
     justify-content: center;
     transition: all 0.2s ease;
+    pointer-events: all; /* Capture events on buttons */
 }
 .chat-control-button:hover {
     background-color: var(--bg-color-light);

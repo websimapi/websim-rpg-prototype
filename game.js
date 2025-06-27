@@ -15,7 +15,7 @@ let raycaster, mouse, targetPosition = null, ground;
 const baseCameraOffset = new THREE.Vector3(0, 15, 10);
 let zoomLevel = 1.0;
 const minZoom = 0.5;
-const maxZoom = 2.0;
+const maxZoom = 3.0;
 
 // --- Multiplayer Variables ---
 const room = new WebsimSocket();
