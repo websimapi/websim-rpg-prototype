@@ -137,6 +137,11 @@ canvas {
     max-height: 30vh;
     border: 1px solid var(--border-color);
     box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+    transition: max-height 0.3s ease-in-out;
+}
+
+#ui-overlay.expanded.fully-expanded {
+    max-height: 60vh;
 }
 
 #chat-toggle-button {
@@ -177,6 +182,7 @@ canvas {
     flex-direction: column;
     height: 100%;
     gap: 8px;
+    position: relative;
 }
 
 #chat-messages {
@@ -197,6 +203,36 @@ canvas {
 #chat-messages::-webkit-scrollbar-thumb {
     background-color: var(--primary-color);
     border-radius: 3px;
+}
+
+#chat-expand-more-button {
+    position: absolute;
+    top: -16px;
+    left: 50%;
+    transform: translateX(-50%);
+    background-color: var(--bg-color-dark);
+    border: 1px solid var(--border-color);
+    color: var(--primary-color);
+    width: 40px;
+    height: 20px;
+    border-radius: 10px 10px 0 0;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s ease;
+    padding: 0;
+}
+
+#chat-expand-more-button:hover {
+    background-color: var(--bg-color-light);
+    color: var(--primary-color-hover);
+    border-color: var(--primary-color);
+}
+
+#chat-expand-more-button svg {
+    width: 18px;
+    height: 18px;
 }
 
 .chat-message {
