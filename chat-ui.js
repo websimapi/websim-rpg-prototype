@@ -26,9 +26,9 @@ function setupChat() {
     chatExpandMoreButton.addEventListener('click', () => {
         uiOverlay.classList.toggle('fully-expanded');
         if(uiOverlay.classList.contains('fully-expanded')) {
-             chatExpandMoreButton.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-chevron-down"><polyline points="6 9 12 15 18 9"></polyline></svg>`;
+             chatExpandMoreButton.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-chevron-up"><polyline points="18 15 12 9 6 15"></polyline></svg>`;
         } else {
-            chatExpandMoreButton.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-chevron-up"><polyline points="18 15 12 9 6 15"></polyline></svg>`;
+            chatExpandMoreButton.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-chevron-down"><polyline points="6 9 12 15 18 9"></polyline></svg>`;
         }
     });
 
@@ -67,16 +67,13 @@ function setupChat() {
             messageElement.appendChild(usernameSpan);
             messageElement.appendChild(textNode);
             
-            chatMessagesContainer.prepend(messageElement);
+            chatMessagesContainer.appendChild(messageElement);
 
-            // Keep scroll at bottom if it was already there
-            const isScrolledToBottom = chatMessagesContainer.scrollHeight - chatMessagesContainer.clientHeight <= chatMessagesContainer.scrollTop + 1;
+            // Keep only recent messages and scroll to bottom
             if (chatMessagesContainer.children.length > 50) {
-                chatMessagesContainer.removeChild(chatMessagesContainer.lastChild);
+                chatMessagesContainer.removeChild(chatMessagesContainer.firstChild);
             }
-             if(isScrolledToBottom) {
-                chatMessagesContainer.scrollTop = chatMessagesContainer.scrollHeight;
-            }
+            chatMessagesContainer.scrollTop = chatMessagesContainer.scrollHeight;
         }
     };
 }

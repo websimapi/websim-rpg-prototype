@@ -222,6 +222,7 @@ canvas {
     justify-content: center;
     transition: all 0.2s ease;
     padding: 0;
+    z-index: 12;
 }
 
 #chat-expand-more-button:hover {
