@@ -117,6 +117,7 @@ canvas {
     display: flex;
     align-items: flex-end;
     gap: 10px;
+    pointer-events: all; /* Capture events within the wrapper area */
 }
 
 #chat-window {
