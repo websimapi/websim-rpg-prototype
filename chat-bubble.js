@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { players } from './game.js'; // Corrected import
+import { players } from './multiplayer.js';
 
 const room = new WebsimSocket();
 const playerSize = 2;

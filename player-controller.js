@@ -130,6 +130,7 @@ export function createPlayerController(characterData, initialCamera, gameGround)
     const playerTexture = textureLoader.load(characterData.imageUrl);
     const playerMaterial = new THREE.SpriteMaterial({ map: playerTexture, transparent: true });
     player = new THREE.Sprite(playerMaterial);
+    player.isPlayer = true; // Identify this as the local player's sprite
     player.scale.set(playerSize, playerSize, playerSize);
     player.position.y = playerSize / 2;
 
