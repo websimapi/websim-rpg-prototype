@@ -79,6 +79,30 @@ export async function startCreationMusic() {
 let ttsAudioContext;
 let ttsSourceNode;
 
+const uploadedVoiceUrls = new Map();
+
+async function getUploadedVoiceUrl(localPath) {
+    if (uploadedVoiceUrls.has(localPath)) {
+        return uploadedVoiceUrls.get(localPath);
+    }
+
+    try {
+        const response = await fetch(localPath);
+        if (!response.ok) {
+            throw new Error(`Failed to fetch local voice sample: ${response.statusText}`);
+        }
+        const blob = await response.blob();
+        const file = new File([blob], localPath.split('/').pop(), { type: blob.type });
+        // The file needs to be uploaded to get a public URL for the TTS service
+        const uploadedUrl = await window.websim.upload(file);
+        uploadedVoiceUrls.set(localPath, uploadedUrl);
+        return uploadedUrl;
+    } catch (error) {
+        console.error(`Failed to upload voice sample from ${localPath}:`, error);
+        throw error;
+    }
+}
+
 async function playAudioFromUrl(url) {
     if (!ttsAudioContext) {
         ttsAudioContext = new (window.AudioContext || window.webkitAudioContext)();
@@ -117,9 +141,10 @@ export async function previewVoice(voiceUrl, text) {
     }
     
     try {
+        const uploadedUrl = await getUploadedVoiceUrl(voiceUrl);
         const result = await websim.textToSpeech({
             text: text,
-            voice_sample: voiceUrl,
+            voice_sample: uploadedUrl,
         });
         await playAudioFromUrl(result.url);
     } catch (error) {
@@ -135,9 +160,10 @@ export async function playTTS(text, voiceUrl) {
     }
 
     try {
+        const uploadedUrl = await getUploadedVoiceUrl(voiceUrl);
         const result = await websim.textToSpeech({
             text: text,
-            voice_sample: voiceUrl,
+            voice_sample: uploadedUrl,
         });
         await playAudioFromUrl(result.url);
     } catch (error) {
