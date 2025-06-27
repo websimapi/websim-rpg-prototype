@@ -104,17 +104,13 @@ async function getUploadedVoiceUrl(localPath) {
     }
 }
 
-async function playAudioFromUrl(url, clientId) {
-    // Stop any currently playing TTS audio
+async function playAudioFromUrl(url) {
+    // Stop any currently playing TTS audio for previews
     if (ttsSourceNode) {
         try {
             ttsSourceNode.pause(); // Use pause for HTMLAudioElement
         } catch(e) { /* best effort */ }
         ttsSourceNode = null;
-    }
-
-    if (clientId) {
-        window.dispatchEvent(new CustomEvent('voiceChatPlaying', { detail: { clientId, playing: true } }));
     }
 
     try {
@@ -140,9 +136,6 @@ async function playAudioFromUrl(url, clientId) {
     } catch (error) {
         console.error("Failed to play audio from URL:", error);
     } finally {
-        if (clientId) {
-            window.dispatchEvent(new CustomEvent('voiceChatPlaying', { detail: { clientId, playing: false } }));
-        }
         if (ttsSourceNode && ttsSourceNode.paused) { // Check if it was stopped prematurely
              ttsSourceNode = null;
         }
@@ -180,10 +173,10 @@ export async function previewVoice(voiceUrl, text) {
     }
 }
 
-export async function playTTS(text, voiceUrl, clientId) {
+export async function playTTS(text, voiceUrl) {
     if (!text || !voiceUrl || voiceUrl === 'none') {
         console.log("Cannot play TTS, missing text or voice.");
-        return;
+        return null;
     }
 
     try {
@@ -193,10 +186,11 @@ export async function playTTS(text, voiceUrl, clientId) {
             voice_sample: uploadedUrl,
         });
         console.log("TTS Generated URL:", result.url);
-        await playAudioFromUrl(result.url, clientId);
+        return result.url;
     } catch (error) {
         console.error("TTS generation failed:", error);
         alert("Sorry, we couldn't generate speech for that message.");
+        return null;
     }
 }
 

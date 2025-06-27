@@ -88,19 +88,20 @@ function setupChat() {
         voiceMessageBtn.classList.add('generating');
         
         try {
-            // Generate TTS audio
-            const result = await websim.textToSpeech({
-                text: message,
-                voice_sample: await getUploadedVoiceUrl(voiceUrl)
-            });
-
-            // Send audio message
-            room.send({
-                type: 'voice_chat',
-                text: message,
-                audioUrl: result.url,
-                voiceUrl: voiceUrl // Keep voiceUrl for context
-            });
+            // Generate TTS audio URL
+            const audioUrl = await playTTS(message, voiceUrl);
+            
+            if (audioUrl) {
+                 // Send audio message
+                room.send({
+                    type: 'voice_chat',
+                    text: message,
+                    audioUrl: audioUrl,
+                    voiceUrl: voiceUrl // Keep voiceUrl for context
+                });
+                // Auto-play for the sender as well
+                playVoiceMessage(audioUrl, room.clientId);
+            }
             
             chatInput.value = '';
             chatInput.blur();
@@ -159,17 +160,22 @@ function setupChat() {
                 ttsButton.className = 'tts-button icon-button';
                 ttsButton.title = 'Read Aloud';
                 ttsButton.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"></path></svg>`;
-                ttsButton.onclick = () => {
+                ttsButton.onclick = async () => {
                     ttsButton.disabled = true;
-                    playTTS(text, voiceUrl, clientId).finally(() => {
-                         ttsButton.disabled = false;
-                    });
+                    try {
+                        const audioUrl = await playTTS(text, voiceUrl);
+                        if(audioUrl) {
+                           await playVoiceMessage(audioUrl, clientId);
+                        }
+                    } finally {
+                        ttsButton.disabled = false;
+                    }
                 };
                 messageElement.appendChild(ttsButton);
 
                 // Add to auto-play queue if enabled and not from current user
                 if (autoPlayEnabled && clientId !== room.clientId) {
-                     addToAutoPlayQueue(text, voiceUrl, null, clientId);
+                     addToAutoPlayQueue({text, voiceUrl, clientId});
                 }
             }
             
@@ -216,7 +222,7 @@ function setupChat() {
 
             // Add to auto-play queue if enabled and not from current user
             if (autoPlayEnabled && clientId !== room.clientId) {
-                addToAutoPlayQueue(null, null, audioUrl, clientId);
+                addToAutoPlayQueue({ audioUrl, clientId });
             }
             
             chatMessagesContainer.prepend(messageElement);
@@ -239,12 +245,12 @@ function setupChat() {
     chatCollapseButton.title = 'Hide Chat History';
 }
 
-function addToAutoPlayQueue(text, voiceUrl, audioUrl = null, clientId = null) {
-    autoPlayQueue.push({ text, voiceUrl, audioUrl, clientId });
+function addToAutoPlayQueue(item) {
+    autoPlayQueue.push(item);
     processAutoPlayQueue();
 }
 
-function processAutoPlayQueue() {
+async function processAutoPlayQueue() {
     if (isAutoPlaying || autoPlayQueue.length === 0 || !autoPlayEnabled) {
         return;
     }
@@ -252,24 +258,26 @@ function processAutoPlayQueue() {
     const nextItem = autoPlayQueue.shift();
     isAutoPlaying = true;
 
-    if (nextItem.audioUrl) {
-        // Play pre-generated voice message
-        playVoiceMessage(nextItem.audioUrl, nextItem.clientId).finally(() => {
-            isAutoPlaying = false;
-            setTimeout(() => processAutoPlayQueue(), 500); // Brief delay between messages
-        });
-    } else if (nextItem.text && nextItem.voiceUrl && nextItem.voiceUrl !== 'none') {
-        // Generate TTS and play for text message
-        console.log('Auto-playing TTS for:', nextItem.text.substring(0, 50) + '...');
-        playTTS(nextItem.text, nextItem.voiceUrl, nextItem.clientId).finally(() => {
-            isAutoPlaying = false;
-            setTimeout(() => processAutoPlayQueue(), 500); // Brief delay between messages
-        });
-    } else {
-        // Invalid item or missing required data - skip and continue
-        console.log('Skipping auto-play item - missing data:', nextItem);
+    try {
+        if (nextItem.audioUrl) {
+            // Play pre-generated voice message
+            await playVoiceMessage(nextItem.audioUrl, nextItem.clientId);
+        } else if (nextItem.text && nextItem.voiceUrl && nextItem.voiceUrl !== 'none') {
+            // Generate TTS and play for text message
+            console.log('Auto-playing TTS for:', nextItem.text.substring(0, 50) + '...');
+            const audioUrl = await playTTS(nextItem.text, nextItem.voiceUrl);
+            if(audioUrl) {
+                await playVoiceMessage(audioUrl, nextItem.clientId);
+            }
+        } else {
+            // Invalid item or missing required data - skip
+            console.log('Skipping auto-play item - missing data:', nextItem);
+        }
+    } catch(e) {
+        console.error("Error during auto-play:", e);
+    } finally {
         isAutoPlaying = false;
-        processAutoPlayQueue();
+        setTimeout(() => processAutoPlayQueue(), 500); // Brief delay between messages
     }
 }
 
