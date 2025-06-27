@@ -163,7 +163,14 @@
                 <p>Entering Aetheron...</p>
             </div>
             <div id="ui-overlay" style="display: none;">
-                <p>WASD to Move</p>
+                <div id="chat-container">
+                    <div id="chat-messages">
+                        <!-- Chat messages will be dynamically added here -->
+                    </div>
+                    <form id="chat-form" autocomplete="off">
+                        <input id="chat-input" type="text" placeholder="Type a message (Enter to send)" maxlength="80">
+                    </form>
+                </div>
             </div>
         </div>
     </main>

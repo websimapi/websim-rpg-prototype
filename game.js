@@ -8,6 +8,7 @@ const playerSpeed = 10.0;
 const playerSize = 2;
 let keys = {};
 let gameStarted = false;
+let chatInputActive = false;
 
 // --- Multiplayer Variables ---
 const room = new WebsimSocket();
@@ -42,6 +43,7 @@ function animate() {
     requestAnimationFrame(animate);
     const deltaTime = 0.016; // a simplified delta time
     updatePlayer(deltaTime);
+    updateChatBubbles();
     renderer.render(scene, camera);
 }
 
@@ -50,10 +52,12 @@ function updatePlayer(deltaTime) {
     const previousPosition = player.position.clone();
     playerVelocity.set(0, 0, 0);
 
-    if (keys['w']) playerVelocity.z -= 1;
-    if (keys['s']) playerVelocity.z += 1;
-    if (keys['a']) playerVelocity.x -= 1;
-    if (keys['d']) playerVelocity.x += 1;
+    if (!chatInputActive) {
+        if (keys['w']) playerVelocity.z -= 1;
+        if (keys['s']) playerVelocity.z += 1;
+        if (keys['a']) playerVelocity.x -= 1;
+        if (keys['d']) playerVelocity.x += 1;
+    }
 
     if (playerVelocity.length() > 0) {
         playerVelocity.normalize().multiplyScalar(playerSpeed * deltaTime);
@@ -73,6 +77,91 @@ function updatePlayer(deltaTime) {
             y: player.position.y,
             z: player.position.z
         });
+    }
+}
+
+// --- Chat Bubble Logic ---
+function createChatBubble(text) {
+    const canvas = document.createElement('canvas');
+    const context = canvas.getContext('2d');
+    const padding = 10;
+    const fontSize = 48;
+    context.font = `bold ${fontSize}px Arial`;
+    const textMetrics = context.measureText(text);
+
+    canvas.width = textMetrics.width + padding * 2;
+    canvas.height = fontSize + padding * 2;
+    
+    // Background
+    context.fillStyle = 'rgba(0, 0, 0, 0.7)';
+    context.strokeStyle = 'white';
+    context.lineWidth = 4;
+    context.roundRect(0, 0, canvas.width, canvas.height, 15);
+    context.fill();
+    context.stroke();
+
+    // Text
+    context.font = `bold ${fontSize}px Arial`;
+    context.fillStyle = 'white';
+    context.textAlign = 'center';
+    context.textBaseline = 'middle';
+    context.fillText(text, canvas.width / 2, canvas.height / 2);
+
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.needsUpdate = true;
+
+    const material = new THREE.SpriteMaterial({ map: texture, transparent: true });
+    const sprite = new THREE.Sprite(material);
+    
+    const aspect = canvas.width / canvas.height;
+    sprite.scale.set(aspect * 2, 2, 1);
+    
+    return sprite;
+}
+
+function showChatBubble(clientId, text) {
+    let targetObject;
+    if (clientId === room.clientId) {
+        targetObject = player;
+    } else if (players[clientId]) {
+        targetObject = players[clientId];
+    } else {
+        return; // Player not found
+    }
+
+    // Remove existing chat bubble if any
+    if (targetObject.chatBubble) {
+        scene.remove(targetObject.chatBubble);
+        targetObject.chatBubble.material.map.dispose();
+        targetObject.chatBubble.material.dispose();
+    }
+
+    const chatBubble = createChatBubble(text);
+    targetObject.chatBubble = chatBubble;
+    targetObject.chatBubble.createdAt = Date.now();
+    scene.add(chatBubble);
+}
+
+function updateChatBubbles() {
+    const allPlayers = { ...players, [room.clientId]: { sprite: player } };
+    const now = Date.now();
+    const bubbleDuration = 5000; // 5 seconds
+
+    for (const clientId in allPlayers) {
+        const p = allPlayers[clientId];
+        if (p.chatBubble) {
+            // Position bubble above player
+            p.chatBubble.position.copy(p.sprite.position);
+            p.chatBubble.position.y += playerSize * 1.5;
+
+            // Fade out and remove after duration
+            if (now - p.chatBubble.createdAt > bubbleDuration) {
+                scene.remove(p.chatBubble);
+                p.chatBubble.material.map.dispose();
+                p.chatBubble.material.dispose();
+                p.chatBubble = null;
+            }
+        }
     }
 }
 
@@ -125,6 +214,11 @@ function handlePresenceUpdate() {
                 players[clientId].sprite.material.map.dispose();
             }
             players[clientId].sprite.material.dispose();
+            if (players[clientId].chatBubble) {
+                scene.remove(players[clientId].chatBubble);
+                players[clientId].chatBubble.material.map.dispose();
+                players[clientId].chatBubble.material.dispose();
+            }
             scene.remove(players[clientId].sprite);
             delete players[clientId];
         }
@@ -194,6 +288,14 @@ export async function initGame(characterData) {
 
     // Initialize multiplayer connection
     await room.initialize();
+    
+    // Handle chat messages
+    room.onmessage = (event) => {
+        if (event.data.type === 'chat') {
+            const { clientId, text } = event.data;
+            showChatBubble(clientId, text);
+        }
+    };
 
     // Set initial presence for this client
     room.updatePresence({
@@ -212,6 +314,16 @@ export async function initGame(characterData) {
 
     // Event Listeners
     window.addEventListener('resize', onWindowResize, false);
-    document.addEventListener('keydown', (event) => (keys[event.key.toLowerCase()] = true));
+    
+    document.addEventListener('keydown', (event) => {
+        if (chatInputActive && event.key === 'Escape') {
+            document.getElementById('chat-input').blur();
+        }
+        keys[event.key.toLowerCase()] = true
+    });
     document.addEventListener('keyup', (event) => (keys[event.key.toLowerCase()] = false));
+
+    const chatInput = document.getElementById('chat-input');
+    chatInput.addEventListener('focus', () => chatInputActive = true);
+    chatInput.addEventListener('blur', () => chatInputActive = false);
 }

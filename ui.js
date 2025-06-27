@@ -361,9 +361,65 @@ function setupCharacterCreation() {
     });
 }
 
+function setupChat() {
+    const chatForm = document.getElementById('chat-form');
+    const chatInput = document.getElementById('chat-input');
+    const chatMessagesContainer = document.getElementById('chat-messages');
+
+    chatForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const message = chatInput.value.trim();
+        if (message) {
+            // Broadcast the chat message
+            room.send({
+                type: 'chat',
+                text: message
+            });
+            chatInput.value = '';
+        }
+    });
+
+    // Handle incoming chat messages for the UI
+    const originalOnMessage = room.onmessage;
+    room.onmessage = (event) => {
+        // Call original handler if it exists
+        if (typeof originalOnMessage === 'function') {
+            originalOnMessage(event);
+        }
+
+        if (event.data.type === 'chat') {
+            const { username, text } = event.data;
+            const messageElement = document.createElement('div');
+            messageElement.classList.add('chat-message');
+
+            const usernameSpan = document.createElement('span');
+            usernameSpan.classList.add('username');
+            usernameSpan.textContent = `${username}: `;
+            
+            const textNode = document.createTextNode(text);
+
+            messageElement.appendChild(usernameSpan);
+            messageElement.appendChild(textNode);
+            
+            chatMessagesContainer.prepend(messageElement);
+
+            // Keep scroll at bottom if it was already there
+            const isScrolledToBottom = chatMessagesContainer.scrollHeight - chatMessagesContainer.clientHeight <= chatMessagesContainer.scrollTop + 1;
+            if (chatMessagesContainer.children.length > 50) {
+                chatMessagesContainer.removeChild(chatMessagesContainer.lastChild);
+            }
+             if(isScrolledToBottom) {
+                chatMessagesContainer.scrollTop = chatMessagesContainer.scrollHeight;
+            }
+        }
+    };
+}
+
+
 export function initUI() {
     document.querySelector('header').style.display = 'none';
     setupTitleScreen();
     setupCharacterCreation();
     initHeaderMusicToggle();
+    setupChat();
 }

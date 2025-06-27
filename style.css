@@ -102,17 +102,84 @@ canvas {
 #ui-overlay {
     position: absolute;
     bottom: 20px;
-    left: 50%;
-    transform: translateX(-50%);
-    background-color: rgba(0, 0, 0, 0.5);
+    left: 20px;
+    background-color: rgba(0, 0, 0, 0.7);
     color: white;
-    padding: 10px 20px;
-    border-radius: 5px;
-    font-family: var(--primary-font);
-    font-weight: 700;
+    padding: 10px;
+    border-radius: 8px;
+    font-family: var(--secondary-font);
     z-index: 10;
-    pointer-events: none;
-    text-shadow: 0 0 5px #000;
+    text-shadow: 0 1px 3px #000;
+    max-width: 450px;
+    width: 30%;
+    min-width: 300px;
+    display: flex;
+    flex-direction: column;
+    max-height: 30vh;
+    border: 1px solid var(--border-color);
+    box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+}
+
+#chat-container {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    gap: 8px;
+}
+
+#chat-messages {
+    flex-grow: 1;
+    overflow-y: auto;
+    padding-right: 5px; /* space for scrollbar */
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+#chat-messages::-webkit-scrollbar {
+    width: 5px;
+}
+#chat-messages::-webkit-scrollbar-track {
+    background: transparent;
+}
+#chat-messages::-webkit-scrollbar-thumb {
+    background-color: var(--primary-color);
+    border-radius: 3px;
+}
+
+.chat-message {
+    padding: 4px 8px;
+    border-radius: 4px;
+    font-size: 0.9rem;
+    line-height: 1.4;
+    word-break: break-word;
+}
+
+.chat-message .username {
+    font-weight: 700;
+    color: var(--primary-color-hover);
+}
+
+#chat-form {
+    display: block;
+}
+
+#chat-input {
+    width: 100%;
+    padding: 8px;
+    background-color: var(--bg-color-dark);
+    border: 1px solid var(--border-color);
+    border-radius: 4px;
+    color: var(--text-color);
+    font-family: var(--secondary-font);
+    font-size: 0.9rem;
+    transition: border-color 0.3s, box-shadow 0.3s;
+}
+
+#chat-input:focus {
+    outline: none;
+    border-color: var(--primary-color);
+    box-shadow: 0 0 5px var(--primary-color);
 }
 
 /* Responsive */
