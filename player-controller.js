@@ -31,9 +31,9 @@ let mouse = new THREE.Vector2();
 function onMouseClick(event) {
     if (chatInputActive) return;
 
-    // Prevent click-to-move if the click is inside the chat UI.
-    const chatWrapper = document.getElementById('chat-wrapper');
-    if (chatWrapper && chatWrapper.contains(event.target)) {
+    // Prevent click-to-move if the click is on any part of the UI overlay.
+    // This is more robust than checking a specific wrapper, as it handles any UI element.
+    if (event.target.closest('#ui-overlay')) {
         return;
     }
 
