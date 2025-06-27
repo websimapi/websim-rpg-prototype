@@ -110,12 +110,22 @@ async function playAudioFromUrl(url) {
     }
 }
 
-export async function previewVoice(voiceUrl) {
-    if (!voiceUrl || voiceUrl === 'none') {
-        console.log("No voice selected to preview.");
+export async function previewVoice(voiceUrl, text) {
+    if (!voiceUrl || voiceUrl === 'none' || !text) {
+        console.log("No voice or text provided for preview.");
         return;
     }
-    await playAudioFromUrl(voiceUrl);
+    
+    try {
+        const result = await websim.textToSpeech({
+            text: text,
+            voice_sample: voiceUrl,
+        });
+        await playAudioFromUrl(result.url);
+    } catch (error) {
+        console.error("TTS preview generation failed:", error);
+        alert("Sorry, we couldn't generate a voice preview for that selection.");
+    }
 }
 
 export async function playTTS(text, voiceUrl) {

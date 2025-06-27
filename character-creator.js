@@ -200,9 +200,16 @@ function setupCharacterCreation() {
     });
     
     previewVoiceBtn.addEventListener('click', () => {
-        const selectedVoice = voiceSelect.value;
+        const selectedOption = voiceSelect.options[voiceSelect.selectedIndex];
+        const selectedVoiceUrl = selectedOption.value;
+        const voiceText = selectedOption.dataset.text;
+
+        if (!selectedVoiceUrl || selectedVoiceUrl === 'none' || !voiceText) {
+            return;
+        }
+
         previewVoiceBtn.disabled = true;
-        previewVoice(selectedVoice).finally(() => {
+        previewVoice(selectedVoiceUrl, voiceText).finally(() => {
             previewVoiceBtn.disabled = false;
         });
     });
