@@ -12,11 +12,17 @@ let gameStarted = false;
 let chatInputActive = false;
 // New variables for click-to-move
 let raycaster, mouse, targetPosition = null, ground;
-// New variables for zoom
+// New variables for camera control
 const baseCameraOffset = new THREE.Vector3(0, 15, 10);
 let zoomLevel = 1.0;
 const minZoom = 0.5;
 const maxZoom = 3.0;
+let cameraOrbit = {
+    yaw: 0, // angle around the player (left/right) in radians
+    pitch: 0.98, // angle above the horizontal (up/down) in radians, initialized to match original angle
+    radius: baseCameraOffset.length(), // distance from player
+};
+const cameraRotationSpeed = 1.5; // radians per second
 
 // --- Multiplayer Variables ---
 const room = new WebsimSocket();
@@ -95,22 +101,60 @@ function onMouseWheel(event) {
 }
 
 // --- Player & Camera Movement ---
+function updateCamera(deltaTime) {
+    // Handle camera rotation with arrow keys
+    if (!chatInputActive) {
+        if (keys['arrowleft']) cameraOrbit.yaw += cameraRotationSpeed * deltaTime;
+        if (keys['arrowright']) cameraOrbit.yaw -= cameraRotationSpeed * deltaTime;
+        if (keys['arrowup']) cameraOrbit.pitch += cameraRotationSpeed * deltaTime;
+        if (keys['arrowdown']) cameraOrbit.pitch -= cameraRotationSpeed * deltaTime;
+    }
+
+    // Clamp pitch to avoid flipping over or going below ground
+    // Allow looking slightly above horizontal for sky view, but not too far
+    cameraOrbit.pitch = Math.max(0.1, Math.min(Math.PI - 0.5, cameraOrbit.pitch));
+
+    // Calculate camera position based on orbit and zoom
+    const zoomFactor = 1 / zoomLevel;
+    const effectiveRadius = cameraOrbit.radius * zoomFactor;
+
+    const cameraOffset = new THREE.Vector3();
+    // Using spherical coordinates to calculate offset from yaw and pitch
+    cameraOffset.x = effectiveRadius * Math.cos(cameraOrbit.pitch) * Math.sin(cameraOrbit.yaw);
+    cameraOffset.y = effectiveRadius * Math.sin(cameraOrbit.pitch);
+    cameraOffset.z = effectiveRadius * Math.cos(cameraOrbit.pitch) * Math.cos(cameraOrbit.yaw);
+
+    camera.position.copy(player.position).add(cameraOffset);
+    camera.lookAt(player.position);
+}
+
 function updatePlayer(deltaTime) {
     const previousPosition = player.position.clone();
     
-    const isMovingWithKeys = !chatInputActive && (keys['w'] || keys['arrowup'] || keys['s'] || keys['arrowdown'] || keys['a'] || keys['arrowleft'] || keys['d'] || keys['arrowright']);
+    // Player movement is now only with WASD keys. Arrow keys are for camera.
+    const isMovingWithKeys = !chatInputActive && (keys['w'] || keys['s'] || keys['a'] || keys['d']);
 
     // Keyboard movement overrides click-to-move
     if (isMovingWithKeys) {
         targetPosition = null; // Cancel click-to-move
         playerVelocity.set(0, 0, 0);
-        if (keys['w'] || keys['arrowup']) playerVelocity.z -= 1;
-        if (keys['s'] || keys['arrowdown']) playerVelocity.z += 1;
-        if (keys['a'] || keys['arrowleft']) playerVelocity.x -= 1;
-        if (keys['d'] || keys['arrowright']) playerVelocity.x += 1;
 
-        if (playerVelocity.lengthSq() > 0) {
-            playerVelocity.normalize().multiplyScalar(playerSpeed * deltaTime);
+        // Calculate movement vector based on camera orientation
+        const forward = new THREE.Vector3();
+        camera.getWorldDirection(forward);
+        forward.y = 0; // Project onto the XZ plane
+        forward.normalize();
+
+        const right = new THREE.Vector3().crossVectors(camera.up, forward).normalize();
+
+        let moveDirection = new THREE.Vector3();
+        if (keys['w']) moveDirection.add(forward);
+        if (keys['s']) moveDirection.sub(forward);
+        if (keys['a']) moveDirection.sub(right);
+        if (keys['d']) moveDirection.add(right);
+
+        if (moveDirection.lengthSq() > 0) {
+            playerVelocity = moveDirection.normalize().multiplyScalar(playerSpeed * deltaTime);
             player.position.add(playerVelocity);
         }
     } 
@@ -129,11 +173,6 @@ function updatePlayer(deltaTime) {
         }
     }
     
-    // Update camera to follow player
-    const cameraOffset = baseCameraOffset.clone().divideScalar(zoomLevel);
-    camera.position.copy(player.position).add(cameraOffset);
-    camera.lookAt(player.position);
-
     // Send presence update if position changed
     if (!player.position.equals(previousPosition)) {
         room.updatePresence({
