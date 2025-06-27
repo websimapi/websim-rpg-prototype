@@ -31,15 +31,9 @@ let mouse = new THREE.Vector2();
 function onMouseClick(event) {
     if (chatInputActive) return;
 
-    // Prevent click-to-move if the click is inside the chat UI.
+    // Prevent click-to-move if the click is inside ANY part of the chat UI.
     const chatWrapper = document.getElementById('chat-wrapper');
-    if (chatWrapper && chatWrapper.contains(event.target)) {
-        return;
-    }
-
-    // Also check the specific toggle button, as it might be outside the main window flow when collapsed
-    const chatToggleButton = document.getElementById('chat-toggle-button');
-    if (chatToggleButton && chatToggleButton.contains(event.target)) {
+    if (event.target && chatWrapper && chatWrapper.contains(event.target)) {
         return;
     }
 
