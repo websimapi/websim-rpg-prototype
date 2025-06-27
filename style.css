@@ -114,6 +114,9 @@ canvas {
     bottom: 15px;
     left: 15px;
     pointer-events: all; /* Capture clicks within the chat area */
+    display: flex;
+    align-items: flex-end;
+    gap: 10px;
 }
 
 #chat-window {
@@ -200,6 +203,7 @@ canvas {
     display: flex;
     align-items: center;
     justify-content: center;
+    flex-shrink: 0; /* Prevent the button from shrinking */
 }
 #chat-toggle-button svg {
     width: 16px;
