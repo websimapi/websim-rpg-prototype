@@ -31,6 +31,12 @@ let mouse = new THREE.Vector2();
 function onMouseClick(event) {
     if (chatInputActive) return;
 
+    // Prevent click-to-move if the click is inside the chat UI.
+    const chatWrapper = document.getElementById('chat-wrapper');
+    if (chatWrapper && chatWrapper.contains(event.target)) {
+        return;
+    }
+
     mouse.x = (event.clientX / window.innerWidth) * 2 - 1;
     mouse.y = -(event.clientY / window.innerHeight) * 2 + 1;
 
@@ -51,6 +57,13 @@ function onMouseClick(event) {
 function onMouseWheel(event) {
     event.preventDefault();
     if (chatInputActive) return;
+
+    // Prevent camera zoom if the mouse wheel is used over the chat UI.
+    const chatWrapper = document.getElementById('chat-wrapper');
+    if (chatWrapper && chatWrapper.contains(event.target)) {
+        return;
+    }
+    
     cameraDistance += event.deltaY * 0.05;
     cameraDistance = Math.max(minZoomDistance, Math.min(maxZoomDistance, cameraDistance));
 }
