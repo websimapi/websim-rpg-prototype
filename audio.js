@@ -87,14 +87,14 @@ async function getUploadedVoiceUrl(localPath) {
     }
 
     try {
-        const response = await fetch(localPath);
-        if (!response.ok) {
-            throw new Error(`Failed to fetch local voice sample: ${response.statusText}`);
-        }
-        const blob = await response.blob();
+        // Use websim.fetch to get the local asset as a blob, which can avoid certain cross-origin complexities.
+        const blob = await websim.fetch(localPath, "blob");
+        
         const file = new File([blob], localPath.split('/').pop(), { type: blob.type });
+        
         // The file needs to be uploaded to get a public URL for the TTS service
         const uploadedUrl = await window.websim.upload(file);
+        
         uploadedVoiceUrls.set(localPath, uploadedUrl);
         return uploadedUrl;
     } catch (error) {
@@ -121,16 +121,8 @@ async function playAudioFromUrl(url) {
     }
 
     try {
-        // Fetch the generated audio. It may be cross-origin, so we fetch it,
-        // then upload it to our own storage to get a same-origin URL.
         const response = await fetch(url);
-        const blob = await response.blob();
-        const file = new File([blob], "tts.wav", { type: "audio/wav" });
-        const sameOriginUrl = await window.websim.upload(file);
-
-        // Now fetch from our same-origin URL, which won't have CORS issues.
-        const sameOriginResponse = await fetch(sameOriginUrl);
-        const arrayBuffer = await sameOriginResponse.arrayBuffer();
+        const arrayBuffer = await response.arrayBuffer();
         const audioBuffer = await ttsAudioContext.decodeAudioData(arrayBuffer);
         
         ttsSourceNode = ttsAudioContext.createBufferSource();
