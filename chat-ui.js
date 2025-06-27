@@ -169,7 +169,13 @@ function setupChat() {
 
                 // Add to auto-play queue if enabled and not from current user
                 if (autoPlayEnabled && clientId !== room.clientId) {
-                    addToAutoPlayQueue(text, voiceUrl);
+                    if (voiceUrl && voiceUrl !== 'none') {
+                        // Has voice URL - generate TTS and add to queue
+                        addToAutoPlayQueue(text, voiceUrl);
+                    } else {
+                        // No voice URL but auto-play is on - could use default voice or skip
+                        console.log('Auto-play enabled but no voice URL for message from', username);
+                    }
                 }
             }
             
@@ -253,18 +259,21 @@ function processAutoPlayQueue() {
     isAutoPlaying = true;
 
     if (nextItem.audioUrl) {
-        // Play voice message
+        // Play pre-generated voice message
         playVoiceMessage(nextItem.audioUrl, nextItem.clientId).finally(() => {
             isAutoPlaying = false;
             setTimeout(() => processAutoPlayQueue(), 500); // Brief delay between messages
         });
-    } else if (nextItem.text && nextItem.voiceUrl) {
-        // Play TTS message
+    } else if (nextItem.text && nextItem.voiceUrl && nextItem.voiceUrl !== 'none') {
+        // Generate TTS and play for text message
+        console.log('Auto-playing TTS for:', nextItem.text.substring(0, 50) + '...');
         playTTS(nextItem.text, nextItem.voiceUrl).finally(() => {
             isAutoPlaying = false;
             setTimeout(() => processAutoPlayQueue(), 500); // Brief delay between messages
         });
     } else {
+        // Invalid item or missing required data - skip and continue
+        console.log('Skipping auto-play item - missing data:', nextItem);
         isAutoPlaying = false;
         processAutoPlayQueue();
     }
