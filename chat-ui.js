@@ -10,6 +10,7 @@ function setupChat() {
     const chatWindow = document.getElementById('chat-window');
     const chatToggleButton = document.getElementById('chat-toggle-button');
     const chatCollapseButton = document.getElementById('chat-collapse-button');
+    const voiceMessageBtn = document.getElementById('voice-message-btn');
 
     // Toggle the entire chat window visibility
     chatToggleButton.addEventListener('click', () => {
@@ -35,6 +36,51 @@ function setupChat() {
             chatCollapseButton.title = 'Hide Chat History';
         } else {
             chatCollapseButton.title = 'Show Chat History';
+        }
+    });
+
+    // Voice message button handler
+    voiceMessageBtn.addEventListener('click', async () => {
+        const message = chatInput.value.trim();
+        if (!message) {
+            alert('Please type a message first');
+            return;
+        }
+
+        const myPresence = room.presence[room.clientId];
+        const voiceUrl = myPresence?.voiceUrl;
+        
+        if (!voiceUrl || voiceUrl === 'none') {
+            alert('No voice selected for your character');
+            return;
+        }
+
+        voiceMessageBtn.disabled = true;
+        voiceMessageBtn.classList.add('generating');
+        
+        try {
+            // Generate TTS audio
+            const result = await websim.textToSpeech({
+                text: message,
+                voice_sample: await getUploadedVoiceUrl(voiceUrl)
+            });
+
+            // Send audio message
+            room.send({
+                type: 'voice_chat',
+                text: message,
+                audioUrl: result.url,
+                voiceUrl: voiceUrl
+            });
+            
+            chatInput.value = '';
+            chatInput.blur();
+        } catch (error) {
+            console.error('Failed to generate voice message:', error);
+            alert('Failed to generate voice message');
+        } finally {
+            voiceMessageBtn.disabled = false;
+            voiceMessageBtn.classList.remove('generating');
         }
     });
 
@@ -99,6 +145,47 @@ function setupChat() {
             if (chatMessagesContainer.children.length > 100) {
                 chatMessagesContainer.removeChild(chatMessagesContainer.lastChild);
             }
+        } else if (event.data.type === 'voice_chat') {
+            const { username, text, audioUrl, clientId } = event.data;
+            const messageElement = document.createElement('div');
+            messageElement.classList.add('chat-message', 'voice-message');
+
+            const messageContent = document.createElement('div');
+            messageContent.classList.add('chat-message-content');
+            
+            const usernameSpan = document.createElement('span');
+            usernameSpan.classList.add('username');
+            usernameSpan.textContent = `${username}: `;
+            
+            const textNode = document.createTextNode(text);
+            
+            const voiceIndicator = document.createElement('span');
+            voiceIndicator.classList.add('voice-message-indicator');
+            voiceIndicator.textContent = '🎤';
+
+            messageContent.appendChild(usernameSpan);
+            messageContent.appendChild(textNode);
+            messageContent.appendChild(voiceIndicator);
+            messageElement.appendChild(messageContent);
+            
+            const playButton = document.createElement('button');
+            playButton.className = 'tts-button icon-button';
+            playButton.title = 'Play Voice Message';
+            playButton.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>`;
+            playButton.onclick = () => {
+                playButton.disabled = true;
+                playVoiceMessage(audioUrl, clientId).finally(() => {
+                    playButton.disabled = false;
+                });
+            };
+            messageElement.appendChild(playButton);
+            
+            chatMessagesContainer.prepend(messageElement);
+
+            // Trim old messages to prevent performance issues
+            if (chatMessagesContainer.children.length > 100) {
+                chatMessagesContainer.removeChild(chatMessagesContainer.lastChild);
+            }
         }
     };
     
@@ -111,6 +198,47 @@ function setupChat() {
     chatWindow.classList.add('messages-visible');
     chatCollapseButton.classList.add('messages-visible');
     chatCollapseButton.title = 'Hide Chat History';
+}
+
+// Helper function to get uploaded voice URL (similar to audio.js)
+async function getUploadedVoiceUrl(localPath) {
+    try {
+        const response = await fetch(localPath);
+        const blob = await response.blob();
+        const file = new File([blob], localPath.split('/').pop(), { type: blob.type });
+        return await window.websim.upload(file);
+    } catch (error) {
+        console.error(`Failed to upload voice sample from ${localPath}:`, error);
+        throw error;
+    }
+}
+
+// Play voice message and show speaking indicator
+async function playVoiceMessage(audioUrl, clientId) {
+    // Show speaking indicator
+    const event = new CustomEvent('voiceChatPlaying', { 
+        detail: { clientId, playing: true } 
+    });
+    window.dispatchEvent(event);
+    
+    try {
+        const audio = new Audio(audioUrl);
+        audio.volume = 0.4;
+        
+        await new Promise((resolve, reject) => {
+            audio.onended = resolve;
+            audio.onerror = reject;
+            audio.play();
+        });
+    } catch (error) {
+        console.error('Failed to play voice message:', error);
+    } finally {
+        // Hide speaking indicator
+        const event = new CustomEvent('voiceChatPlaying', { 
+            detail: { clientId, playing: false } 
+        });
+        window.dispatchEvent(event);
+    }
 }
 
 export function initChatUI() {

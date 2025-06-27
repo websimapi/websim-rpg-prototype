@@ -4,6 +4,7 @@ import { createWorld, onWindowResize as onWorldWindowResize } from './world.js';
 import { createPlayerController, updatePlayer } from './player-controller.js';
 import { initializeMultiplayer, players } from './multiplayer.js';
 import { updateChatBubbles } from './chat-bubble.js';
+import { updateSpeakingIndicators } from './multiplayer.js';
 
 // --- Game Variables ---
 let scene, camera, renderer, player, controls;
@@ -18,6 +19,7 @@ function animate() {
     
     updatePlayer(deltaTime);
     updateChatBubbles(player, players);
+    updateSpeakingIndicators();
     
     renderer.render(scene, camera);
 }

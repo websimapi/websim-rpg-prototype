@@ -6,6 +6,7 @@ export const players = {}; // stores other players' sprites, indexed by clientId
 const playerSize = 2;
 const textureLoader = new THREE.TextureLoader();
 let sceneRef;
+let speakingIndicators = {}; // Track speaking indicators for each player
 
 function handlePresenceUpdate() {
     const currentPresence = room.presence;
@@ -56,6 +57,95 @@ function handleChatMessage(event) {
     if (event.data.type === 'chat') {
         const { clientId, text } = event.data;
         showChatBubble(clientId, text, sceneRef);
+    } else if (event.data.type === 'voice_chat') {
+        const { clientId, text } = event.data;
+        showChatBubble(clientId, text, sceneRef);
+    }
+}
+
+function createSpeakingIndicator() {
+    const canvas = document.createElement('canvas');
+    canvas.width = 64;
+    canvas.height = 64;
+    const context = canvas.getContext('2d');
+    
+    // Create pulsing speaking icon
+    const centerX = canvas.width / 2;
+    const centerY = canvas.height / 2;
+    const radius = 20;
+    
+    context.fillStyle = 'rgba(200, 155, 60, 0.8)';
+    context.beginPath();
+    context.arc(centerX, centerY, radius, 0, 2 * Math.PI);
+    context.fill();
+    
+    context.fillStyle = 'white';
+    context.font = 'bold 24px Arial';
+    context.textAlign = 'center';
+    context.textBaseline = 'middle';
+    context.fillText('🎤', centerX, centerY);
+    
+    const texture = new THREE.CanvasTexture(canvas);
+    const material = new THREE.SpriteMaterial({ map: texture, transparent: true });
+    const sprite = new THREE.Sprite(material);
+    sprite.scale.set(1, 1, 1);
+    
+    return sprite;
+}
+
+function showSpeakingIndicator(clientId) {
+    let targetObject;
+    if (clientId === room.clientId) {
+        targetObject = sceneRef.getObjectByProperty('isPlayer', true);
+    } else if (players[clientId]) {
+        targetObject = players[clientId].sprite;
+    }
+    
+    if (!targetObject) return;
+    
+    if (speakingIndicators[clientId]) {
+        sceneRef.remove(speakingIndicators[clientId]);
+        speakingIndicators[clientId].material.map.dispose();
+        speakingIndicators[clientId].material.dispose();
+    }
+    
+    const indicator = createSpeakingIndicator();
+    indicator.position.copy(targetObject.position);
+    indicator.position.y += playerSize * 2;
+    
+    speakingIndicators[clientId] = indicator;
+    sceneRef.add(indicator);
+}
+
+function hideSpeakingIndicator(clientId) {
+    if (speakingIndicators[clientId]) {
+        sceneRef.remove(speakingIndicators[clientId]);
+        speakingIndicators[clientId].material.map.dispose();
+        speakingIndicators[clientId].material.dispose();
+        delete speakingIndicators[clientId];
+    }
+}
+
+export function updateSpeakingIndicators() {
+    const now = Date.now();
+    
+    // Update positions and animate speaking indicators
+    for (const clientId in speakingIndicators) {
+        let targetObject;
+        if (clientId === room.clientId) {
+            targetObject = sceneRef.getObjectByProperty('isPlayer', true);
+        } else if (players[clientId]) {
+            targetObject = players[clientId].sprite;
+        }
+        
+        if (targetObject && speakingIndicators[clientId]) {
+            speakingIndicators[clientId].position.copy(targetObject.position);
+            speakingIndicators[clientId].position.y += playerSize * 2;
+            
+            // Add pulsing animation
+            const pulse = Math.sin(now * 0.01) * 0.2 + 1;
+            speakingIndicators[clientId].scale.setScalar(pulse);
+        }
     }
 }
 
@@ -72,6 +162,16 @@ export async function initializeMultiplayer(characterData, player, scene) {
         }
         handleChatMessage(event);
     };
+
+    // Listen for voice chat playing events
+    window.addEventListener('voiceChatPlaying', (event) => {
+        const { clientId, playing } = event.detail;
+        if (playing) {
+            showSpeakingIndicator(clientId);
+        } else {
+            hideSpeakingIndicator(clientId);
+        }
+    });
 
     // Set initial presence
     room.updatePresence({
