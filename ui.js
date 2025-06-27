@@ -17,8 +17,8 @@ function setupTitleScreen() {
         // Initialize the character creator which will fetch characters
         initCharacterCreator();
 
-        // Generate all voice samples during loading and log URLs
-        generateAllVoiceSamples();
+        // Remove voice sample generation since we're using pre-generated URLs
+        // generateAllVoiceSamples(); - REMOVED
 
         startCreationMusic();
     }, { once: true });

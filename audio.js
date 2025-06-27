@@ -137,6 +137,16 @@ async function playAudioFromUrl(url) {
     }
 }
 
+// Pre-generated voice sample URLs for previews
+const preGeneratedVoiceSamples = {
+    '/voice-male-deep.mp3': 'https://page-audio.websim.com/3f488ec6-fc70-4578-93c8-6ceb4c8adcc0.wav',
+    '/voice-male-young.mp3': 'https://page-audio.websim.com/9fc2fb9b-caa8-4b3f-865e-dc7d2e07a4db.wav',
+    '/voice-male-old.mp3': 'https://page-audio.websim.com/f60ae904-8d2e-466d-849d-301c931c3e56.wav',
+    '/voice-female-strong.mp3': 'https://page-audio.websim.com/9d312728-c3ee-48a0-9729-fa130d199b9d.wav',
+    '/voice-female-soft.mp3': 'https://page-audio.websim.com/a63fc815-f153-4290-8227-fe67385df504.wav',
+    '/voice-female-mystic.mp3': 'https://page-audio.websim.com/d7037a83-e5e2-452d-bbc0-2ec5c4256b0f.wav'
+};
+
 export async function previewVoice(voiceUrl, text) {
     if (!voiceUrl || voiceUrl === 'none' || !text) {
         console.log("No voice or text provided for preview.");
@@ -144,16 +154,17 @@ export async function previewVoice(voiceUrl, text) {
     }
     
     try {
-        const uploadedUrl = await getUploadedVoiceUrl(voiceUrl);
-        const result = await websim.textToSpeech({
-            text: text,
-            voice_sample: uploadedUrl,
-        });
-        console.log("Voice Preview Generated URL:", result.url); // Console log the preview TTS URL
-        await playAudioFromUrl(result.url);
+        // Use pre-generated sample for preview instead of generating new TTS
+        const preGeneratedUrl = preGeneratedVoiceSamples[voiceUrl];
+        if (preGeneratedUrl) {
+            console.log("Voice Preview URL:", preGeneratedUrl);
+            await playAudioFromUrl(preGeneratedUrl);
+        } else {
+            console.log("No pre-generated sample found for:", voiceUrl);
+        }
     } catch (error) {
-        console.error("TTS preview generation failed:", error);
-        alert("Sorry, we couldn't generate a voice preview for that selection.");
+        console.error("Voice preview failed:", error);
+        alert("Sorry, we couldn't play the voice preview.");
     }
 }
 
@@ -169,7 +180,7 @@ export async function playTTS(text, voiceUrl) {
             text: text,
             voice_sample: uploadedUrl,
         });
-        console.log("TTS Generated URL:", result.url); // Console log the final TTS URL
+        console.log("TTS Generated URL:", result.url);
         await playAudioFromUrl(result.url);
     } catch (error) {
         console.error("TTS generation failed:", error);
@@ -239,42 +250,4 @@ export function initHeaderMusicToggle() {
             }
         }
     });
-}
-
-// Voice sample generation during loading
-const voiceDefinitions = [
-    { path: '/voice-male-deep.mp3', name: 'Deep Male', text: 'My voice is the echo of the ancient mountains.' },
-    { path: '/voice-male-young.mp3', name: 'Young Male', text: 'Hear me, for my words carry the speed of the wind!' },
-    { path: '/voice-male-old.mp3', name: 'Old Male', text: 'Listen closely... wisdom is carried on the breath of ages.' },
-    { path: '/voice-female-strong.mp3', name: 'Strong Female', text: 'I speak with the fury of the untamed wilds!' },
-    { path: '/voice-female-soft.mp3', name: 'Soft Female', text: 'Let my words be a soothing balm for your spirit.' },
-    { path: '/voice-female-mystic.mp3', name: 'Mystic Female', text: 'The threads of fate whisper their secrets to me.' }
-];
-
-export async function generateAllVoiceSamples() {
-    console.log("=== GENERATING ALL VOICE SAMPLES ===");
-    
-    for (const voiceDef of voiceDefinitions) {
-        try {
-            console.log(`Generating sample for ${voiceDef.name}...`);
-            
-            // Upload the voice file first
-            const uploadedUrl = await getUploadedVoiceUrl(voiceDef.path);
-            console.log(`${voiceDef.name} uploaded URL:`, uploadedUrl);
-            
-            // Generate a TTS sample with the voice
-            const result = await websim.textToSpeech({
-                text: voiceDef.text,
-                voice_sample: uploadedUrl,
-            });
-            
-            console.log(`${voiceDef.name} TTS Generated URL:`, result.url);
-            console.log(`---`);
-            
-        } catch (error) {
-            console.error(`Failed to generate sample for ${voiceDef.name}:`, error);
-        }
-    }
-    
-    console.log("=== VOICE SAMPLE GENERATION COMPLETE ===");
 }
