@@ -149,6 +149,7 @@ export async function previewVoice(voiceUrl, text) {
             text: text,
             voice_sample: uploadedUrl,
         });
+        console.log("Voice Preview Generated URL:", result.url); // Console log the preview TTS URL
         await playAudioFromUrl(result.url);
     } catch (error) {
         console.error("TTS preview generation failed:", error);
@@ -168,6 +169,7 @@ export async function playTTS(text, voiceUrl) {
             text: text,
             voice_sample: uploadedUrl,
         });
+        console.log("TTS Generated URL:", result.url); // Console log the final TTS URL
         await playAudioFromUrl(result.url);
     } catch (error) {
         console.error("TTS generation failed:", error);
@@ -237,4 +239,42 @@ export function initHeaderMusicToggle() {
             }
         }
     });
+}
+
+// Voice sample generation during loading
+const voiceDefinitions = [
+    { path: '/voice-male-deep.mp3', name: 'Deep Male', text: 'My voice is the echo of the ancient mountains.' },
+    { path: '/voice-male-young.mp3', name: 'Young Male', text: 'Hear me, for my words carry the speed of the wind!' },
+    { path: '/voice-male-old.mp3', name: 'Old Male', text: 'Listen closely... wisdom is carried on the breath of ages.' },
+    { path: '/voice-female-strong.mp3', name: 'Strong Female', text: 'I speak with the fury of the untamed wilds!' },
+    { path: '/voice-female-soft.mp3', name: 'Soft Female', text: 'Let my words be a soothing balm for your spirit.' },
+    { path: '/voice-female-mystic.mp3', name: 'Mystic Female', text: 'The threads of fate whisper their secrets to me.' }
+];
+
+export async function generateAllVoiceSamples() {
+    console.log("=== GENERATING ALL VOICE SAMPLES ===");
+    
+    for (const voiceDef of voiceDefinitions) {
+        try {
+            console.log(`Generating sample for ${voiceDef.name}...`);
+            
+            // Upload the voice file first
+            const uploadedUrl = await getUploadedVoiceUrl(voiceDef.path);
+            console.log(`${voiceDef.name} uploaded URL:`, uploadedUrl);
+            
+            // Generate a TTS sample with the voice
+            const result = await websim.textToSpeech({
+                text: voiceDef.text,
+                voice_sample: uploadedUrl,
+            });
+            
+            console.log(`${voiceDef.name} TTS Generated URL:`, result.url);
+            console.log(`---`);
+            
+        } catch (error) {
+            console.error(`Failed to generate sample for ${voiceDef.name}:`, error);
+        }
+    }
+    
+    console.log("=== VOICE SAMPLE GENERATION COMPLETE ===");
 }

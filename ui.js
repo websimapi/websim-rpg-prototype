@@ -1,9 +1,8 @@
-import { startCreationMusic, initHeaderMusicToggle } from './audio.js';
+import { startCreationMusic, initHeaderMusicToggle, generateAllVoiceSamples } from './audio.js';
 import { initCharacterCreator } from './character-creator.js';
 import { initChatUI } from './chat-ui.js';
 
 // --- Module-level state for UI ---
-
 
 function setupTitleScreen() {
     const playButton = document.getElementById('play-button');
@@ -17,6 +16,9 @@ function setupTitleScreen() {
 
         // Initialize the character creator which will fetch characters
         initCharacterCreator();
+
+        // Generate all voice samples during loading and log URLs
+        generateAllVoiceSamples();
 
         startCreationMusic();
     }, { once: true });
