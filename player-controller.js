@@ -31,10 +31,9 @@ let mouse = new THREE.Vector2();
 function onMouseClick(event) {
     if (chatInputActive) return;
 
-    // Prevent click-to-move if the click is inside ANY part of the chat UI or the music toggle button.
+    // Prevent click-to-move if the click is inside the chat UI.
     const chatWrapper = document.getElementById('chat-wrapper');
-    const musicToggle = document.getElementById('music-toggle');
-    if (event.target && ((chatWrapper && chatWrapper.contains(event.target)) || (musicToggle && musicToggle.contains(event.target)))) {
+    if (chatWrapper && chatWrapper.contains(event.target)) {
         return;
     }
 
