@@ -2,8 +2,6 @@ import { startCreationMusic, initHeaderMusicToggle } from './audio.js';
 import { initCharacterCreator } from './character-creator.js';
 import { initChatUI } from './chat-ui.js';
 
-const room = new WebsimSocket();
-
 // --- Module-level state for UI ---
 
 

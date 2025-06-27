@@ -351,8 +351,13 @@ export async function initGame(characterData) {
     // Initialize multiplayer connection
     await room.initialize();
     
-    // Handle chat messages
+    // Handle chat messages - chain with existing handler from chat-ui.js
+    const originalOnMessage = room.onmessage;
     room.onmessage = (event) => {
+        if (typeof originalOnMessage === 'function') {
+            originalOnMessage(event);
+        }
+
         if (event.data.type === 'chat') {
             const { clientId, text } = event.data;
             showChatBubble(clientId, text);

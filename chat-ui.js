@@ -53,13 +53,7 @@ function setupChat() {
     });
 
     // Handle incoming chat messages for the UI
-    const originalOnMessage = room.onmessage;
     room.onmessage = (event) => {
-        // Call original handler if it exists
-        if (typeof originalOnMessage === 'function') {
-            originalOnMessage(event);
-        }
-
         if (event.data.type === 'chat') {
             const { username, text } = event.data;
             const messageElement = document.createElement('div');
