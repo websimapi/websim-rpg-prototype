@@ -164,19 +164,26 @@
                 <p>Entering Aetheron...</p>
             </div>
             <div id="ui-overlay" style="display: none;">
-                <button id="chat-toggle-button">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
-                </button>
-                <div id="chat-container">
-                    <div id="chat-messages">
-                        <!-- Chat messages will be dynamically added here -->
-                    </div>
-                    <button id="chat-expand-more-button">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-chevron-down"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                <div id="chat-wrapper">
+                    <!-- This button will always be visible to toggle the chat window -->
+                    <button id="chat-toggle-button" class="chat-control-button" title="Toggle Chat">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
                     </button>
-                    <form id="chat-form" autocomplete="off">
-                        <input id="chat-input" type="text" placeholder="Type a message (Enter to send)" maxlength="80">
-                    </form>
+                    <!-- The chat window itself, which will be shown/hidden -->
+                    <div id="chat-window">
+                        <div id="chat-header">
+                            <span>Chat</span>
+                            <button id="chat-expand-button" class="chat-control-button" title="Expand Chat">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"></polyline></svg>
+                            </button>
+                        </div>
+                        <div id="chat-messages">
+                            <!-- Chat messages will be dynamically added here -->
+                        </div>
+                        <form id="chat-form" autocomplete="off">
+                            <input id="chat-input" type="text" placeholder="Type a message (Enter to send)" maxlength="80">
+                        </form>
+                    </div>
                 </div>
             </div>
         </div>

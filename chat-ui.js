@@ -4,31 +4,37 @@ function setupChat() {
     const chatForm = document.getElementById('chat-form');
     const chatInput = document.getElementById('chat-input');
     const chatMessagesContainer = document.getElementById('chat-messages');
-    const uiOverlay = document.getElementById('ui-overlay');
+    const chatWrapper = document.getElementById('chat-wrapper');
+    const chatWindow = document.getElementById('chat-window');
     const chatToggleButton = document.getElementById('chat-toggle-button');
-    const chatExpandMoreButton = document.getElementById('chat-expand-more-button');
+    const chatExpandButton = document.getElementById('chat-expand-button');
 
+    // Toggle the entire chat window visibility
     chatToggleButton.addEventListener('click', () => {
-        uiOverlay.classList.toggle('expanded');
-        // If we are closing the chat, also remove the fully expanded state
-        if (!uiOverlay.classList.contains('expanded')) {
-            uiOverlay.classList.remove('fully-expanded');
-            chatExpandMoreButton.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-chevron-up"><polyline points="6 9 12 15 18 9"></polyline></svg>`;
-        }
-
-        if (uiOverlay.classList.contains('expanded')) {
-             chatToggleButton.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>`;
-        } else {
+        const isCollapsed = chatWrapper.classList.toggle('collapsed');
+        
+        // Update icon based on state
+        if (isCollapsed) {
             chatToggleButton.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>`;
+            chatToggleButton.title = 'Show Chat';
+        } else {
+            chatToggleButton.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>`;
+            chatToggleButton.title = 'Hide Chat';
         }
     });
 
-    chatExpandMoreButton.addEventListener('click', () => {
-        uiOverlay.classList.toggle('fully-expanded');
-        if(uiOverlay.classList.contains('fully-expanded')) {
-             chatExpandMoreButton.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-chevron-up"><polyline points="18 15 12 9 6 15"></polyline></svg>`;
+    // Expand/contract the chat window height
+    chatExpandButton.addEventListener('click', () => {
+        const isExpanded = chatWindow.classList.toggle('expanded');
+        chatExpandButton.classList.toggle('expanded');
+
+        // Update icon and title based on state
+        if (isExpanded) {
+            chatExpandButton.title = 'Collapse Chat';
+            chatExpandButton.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>`;
         } else {
-            chatExpandMoreButton.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-chevron-down"><polyline points="6 9 12 15 18 9"></polyline></svg>`;
+            chatExpandButton.title = 'Expand Chat';
+            chatExpandButton.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"></polyline></svg>`;
         }
     });
 
@@ -42,6 +48,7 @@ function setupChat() {
                 text: message
             });
             chatInput.value = '';
+            chatInput.blur(); // Unfocus after sending
         }
     });
 
@@ -67,15 +74,17 @@ function setupChat() {
             messageElement.appendChild(usernameSpan);
             messageElement.appendChild(textNode);
             
-            chatMessagesContainer.appendChild(messageElement);
+            chatMessagesContainer.prepend(messageElement);
 
-            // Keep only recent messages and scroll to bottom
-            if (chatMessagesContainer.children.length > 50) {
-                chatMessagesContainer.removeChild(chatMessagesContainer.firstChild);
+            // Trim old messages to prevent performance issues
+            if (chatMessagesContainer.children.length > 100) {
+                chatMessagesContainer.removeChild(chatMessagesContainer.lastChild);
             }
-            chatMessagesContainer.scrollTop = chatMessagesContainer.scrollHeight;
         }
     };
+    
+    // Set initial state to collapsed
+    chatWrapper.classList.add('collapsed');
 }
 
 export function initChatUI() {
