@@ -133,6 +133,9 @@ function updatePlayer(deltaTime) {
         if (keys['d']) playerVelocity.x += 1;
 
         if (playerVelocity.lengthSq() > 0) {
+            // Rotate the movement vector to be relative to the camera's horizontal rotation
+            playerVelocity.applyAxisAngle(new THREE.Vector3(0, 1, 0), cameraAzimuthAngle);
+            
             playerVelocity.normalize().multiplyScalar(playerSpeed * deltaTime);
             player.position.add(playerVelocity);
         }
