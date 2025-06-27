@@ -26,15 +26,13 @@ function setupChat() {
     // Expand/contract the chat window height
     chatExpandButton.addEventListener('click', () => {
         const isExpanded = chatWindow.classList.toggle('expanded');
-        chatExpandButton.classList.toggle('expanded');
+        chatExpandButton.classList.toggle('expanded', isExpanded); // Sync with window state
 
         // Update icon and title based on state
         if (isExpanded) {
             chatExpandButton.title = 'Collapse Chat';
-            chatExpandButton.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>`;
         } else {
             chatExpandButton.title = 'Expand Chat';
-            chatExpandButton.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"></polyline></svg>`;
         }
     });
 

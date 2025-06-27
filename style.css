@@ -177,6 +177,7 @@ canvas {
 .chat-control-button svg {
     width: 20px;
     height: 20px;
+    transition: transform 0.3s ease-in-out; /* Add transition for smooth rotation */
 }
 
 #chat-expand-button.expanded svg {
