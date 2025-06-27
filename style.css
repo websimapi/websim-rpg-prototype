@@ -127,13 +127,18 @@ canvas {
     display: flex;
     flex-direction: column;
     margin-bottom: 10px;
-    transition: height 0.3s ease-in-out, opacity 0.3s ease-in-out, transform 0.3s ease-in-out;
+    transition: all 0.3s ease-in-out;
     transform-origin: bottom left;
-    height: 30vh; /* Default height */
+    height: auto; /* Allow height to be determined by content */
 }
 
 #chat-window.expanded {
     height: 60vh; /* Expanded height */
+}
+
+#chat-window.messages-visible {
+    min-height: 30vh;
+    max-height: 60vh;
 }
 
 /* Collapsed state for the window */
@@ -180,7 +185,7 @@ canvas {
     transition: transform 0.3s ease-in-out; /* Add transition for smooth rotation */
 }
 
-#chat-expand-button.expanded svg {
+#chat-collapse-button.messages-visible svg {
     transform: rotate(180deg);
 }
 
@@ -206,6 +211,15 @@ canvas {
     display: flex;
     flex-direction: column-reverse; /* New messages appear at the bottom */
     gap: 8px;
+    transition: opacity 0.2s, visibility 0.2s;
+    opacity: 1;
+    visibility: visible;
+}
+
+#chat-window:not(.messages-visible) #chat-messages {
+    display: none;
+    opacity: 0;
+    visibility: hidden;
 }
 
 #chat-messages::-webkit-scrollbar {

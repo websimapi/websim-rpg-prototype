@@ -7,7 +7,7 @@ function setupChat() {
     const chatWrapper = document.getElementById('chat-wrapper');
     const chatWindow = document.getElementById('chat-window');
     const chatToggleButton = document.getElementById('chat-toggle-button');
-    const chatExpandButton = document.getElementById('chat-expand-button');
+    const chatCollapseButton = document.getElementById('chat-collapse-button');
 
     // Toggle the entire chat window visibility
     chatToggleButton.addEventListener('click', () => {
@@ -23,16 +23,16 @@ function setupChat() {
         }
     });
 
-    // Expand/contract the chat window height
-    chatExpandButton.addEventListener('click', () => {
-        const isExpanded = chatWindow.classList.toggle('expanded');
-        chatExpandButton.classList.toggle('expanded', isExpanded); // Sync with window state
+    // Collapse/expand the chat message history
+    chatCollapseButton.addEventListener('click', () => {
+        const isVisible = chatWindow.classList.toggle('messages-visible');
+        chatCollapseButton.classList.toggle('messages-visible', isVisible);
 
         // Update icon and title based on state
-        if (isExpanded) {
-            chatExpandButton.title = 'Collapse Chat';
+        if (isVisible) {
+            chatCollapseButton.title = 'Hide Chat History';
         } else {
-            chatExpandButton.title = 'Expand Chat';
+            chatCollapseButton.title = 'Show Chat History';
         }
     });
 
@@ -79,6 +79,11 @@ function setupChat() {
     chatWrapper.classList.add('collapsed');
     chatToggleButton.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>`;
     chatToggleButton.title = 'Show Chat';
+
+    // Set initial state for message visibility
+    chatWindow.classList.add('messages-visible');
+    chatCollapseButton.classList.add('messages-visible');
+    chatCollapseButton.title = 'Hide Chat History';
 }
 
 export function initChatUI() {
