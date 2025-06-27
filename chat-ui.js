@@ -13,7 +13,6 @@ function setupChat() {
     const chatWrapper = document.getElementById('chat-wrapper');
     const chatWindow = document.getElementById('chat-window');
     const chatToggleButton = document.getElementById('chat-toggle-button');
-    const chatCollapseButton = document.getElementById('chat-collapse-button');
     const voiceMessageBtn = document.getElementById('voice-message-btn');
 
     // Create auto-play toggle button
@@ -26,6 +25,13 @@ function setupChat() {
         autoPlayToggle.classList.toggle('active', autoPlayEnabled);
         autoPlayToggle.title = autoPlayEnabled ? 'Auto-play enabled' : 'Auto-play disabled';
     });
+
+    // Create chat collapse button
+    const chatCollapseButton = document.createElement('button');
+    chatCollapseButton.className = 'chat-control-button';
+    chatCollapseButton.id = 'chat-collapse-button';
+    chatCollapseButton.title = 'Hide Chat History';
+    chatCollapseButton.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 15l-6-6-6 6"/></svg>`;
 
     // Add controls container to header
     const chatHeader = document.getElementById('chat-header');
