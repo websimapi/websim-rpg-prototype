@@ -53,10 +53,10 @@ function updatePlayer(deltaTime) {
     playerVelocity.set(0, 0, 0);
 
     if (!chatInputActive) {
-        if (keys['w']) playerVelocity.z -= 1;
-        if (keys['s']) playerVelocity.z += 1;
-        if (keys['a']) playerVelocity.x -= 1;
-        if (keys['d']) playerVelocity.x += 1;
+        if (keys['w'] || keys['arrowup']) playerVelocity.z -= 1;
+        if (keys['s'] || keys['arrowdown']) playerVelocity.z += 1;
+        if (keys['a'] || keys['arrowleft']) playerVelocity.x -= 1;
+        if (keys['d'] || keys['arrowright']) playerVelocity.x += 1;
     }
 
     if (playerVelocity.length() > 0) {
@@ -124,7 +124,7 @@ function showChatBubble(clientId, text) {
     if (clientId === room.clientId) {
         targetObject = player;
     } else if (players[clientId]) {
-        targetObject = players[clientId];
+        targetObject = players[clientId].sprite;
     } else {
         return; // Player not found
     }
@@ -143,23 +143,30 @@ function showChatBubble(clientId, text) {
 }
 
 function updateChatBubbles() {
-    const allPlayers = { ...players, [room.clientId]: { sprite: player } };
+    const allPlayerSprites = { ...Object.values(players).map(p => p.sprite), [room.clientId]: player };
     const now = Date.now();
-    const bubbleDuration = 5000; // 5 seconds
+    const bubbleDuration = 7000; // 7 seconds
+    const fadeDuration = 1000; // Last 1 second is for fading out
 
-    for (const clientId in allPlayers) {
-        const p = allPlayers[clientId];
-        if (p.chatBubble) {
+    for (const clientId in allPlayerSprites) {
+        const sprite = allPlayerSprites[clientId];
+        if (sprite && sprite.chatBubble) {
             // Position bubble above player
-            p.chatBubble.position.copy(p.sprite.position);
-            p.chatBubble.position.y += playerSize * 1.5;
+            sprite.chatBubble.position.copy(sprite.position);
+            sprite.chatBubble.position.y += playerSize * 1.5;
 
-            // Fade out and remove after duration
-            if (now - p.chatBubble.createdAt > bubbleDuration) {
-                scene.remove(p.chatBubble);
-                p.chatBubble.material.map.dispose();
-                p.chatBubble.material.dispose();
-                p.chatBubble = null;
+            const elapsedTime = now - sprite.chatBubble.createdAt;
+
+            if (elapsedTime > bubbleDuration) {
+                // Time's up, remove the bubble
+                scene.remove(sprite.chatBubble);
+                if (sprite.chatBubble.material.map) sprite.chatBubble.material.map.dispose();
+                sprite.chatBubble.material.dispose();
+                sprite.chatBubble = null;
+            } else if (elapsedTime > bubbleDuration - fadeDuration) {
+                // Time to fade out
+                const timeToFade = bubbleDuration - elapsedTime;
+                sprite.chatBubble.material.opacity = Math.max(0, timeToFade / fadeDuration);
             }
         }
     }
@@ -214,10 +221,12 @@ function handlePresenceUpdate() {
                 players[clientId].sprite.material.map.dispose();
             }
             players[clientId].sprite.material.dispose();
-            if (players[clientId].chatBubble) {
-                scene.remove(players[clientId].chatBubble);
-                players[clientId].chatBubble.material.map.dispose();
-                players[clientId].chatBubble.material.dispose();
+            if (players[clientId].sprite.chatBubble) {
+                scene.remove(players[clientId].sprite.chatBubble);
+                if (players[clientId].sprite.chatBubble.material.map) {
+                    players[clientId].sprite.chatBubble.material.map.dispose();
+                }
+                players[clientId].sprite.chatBubble.material.dispose();
             }
             scene.remove(players[clientId].sprite);
             delete players[clientId];
@@ -319,7 +328,7 @@ export async function initGame(characterData) {
         if (chatInputActive && event.key === 'Escape') {
             document.getElementById('chat-input').blur();
         }
-        keys[event.key.toLowerCase()] = true
+        keys[event.key.toLowerCase()] = true;
     });
     document.addEventListener('keyup', (event) => (keys[event.key.toLowerCase()] = false));
 
