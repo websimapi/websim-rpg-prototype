@@ -104,14 +104,17 @@ async function getUploadedVoiceUrl(localPath) {
     }
 }
 
-async function playAudioFromUrl(url) {
+async function playAudioFromUrl(url, clientId) {
     // Stop any currently playing TTS audio
     if (ttsSourceNode) {
         try {
-            ttsSourceNode.stop();
-            ttsSourceNode.disconnect();
+            ttsSourceNode.pause(); // Use pause for HTMLAudioElement
         } catch(e) { /* best effort */ }
         ttsSourceNode = null;
+    }
+
+    if (clientId) {
+        window.dispatchEvent(new CustomEvent('voiceChatPlaying', { detail: { clientId, playing: true } }));
     }
 
     try {
@@ -122,18 +125,27 @@ async function playAudioFromUrl(url) {
         // Store reference to stop it later if needed
         ttsSourceNode = audio;
         
-        audio.onended = () => {
-            ttsSourceNode = null;
-        };
-        
-        audio.onerror = () => {
-            console.error("Error playing audio");
-            ttsSourceNode = null;
-        };
-        
-        await audio.play();
+        await new Promise((resolve, reject) => {
+            audio.onended = () => {
+                ttsSourceNode = null;
+                resolve();
+            };
+            audio.onerror = (e) => {
+                console.error("Error playing audio");
+                ttsSourceNode = null;
+                reject(e);
+            };
+            audio.play().catch(reject);
+        });
     } catch (error) {
         console.error("Failed to play audio from URL:", error);
+    } finally {
+        if (clientId) {
+            window.dispatchEvent(new CustomEvent('voiceChatPlaying', { detail: { clientId, playing: false } }));
+        }
+        if (ttsSourceNode && ttsSourceNode.paused) { // Check if it was stopped prematurely
+             ttsSourceNode = null;
+        }
     }
 }
 
@@ -168,7 +180,7 @@ export async function previewVoice(voiceUrl, text) {
     }
 }
 
-export async function playTTS(text, voiceUrl) {
+export async function playTTS(text, voiceUrl, clientId) {
     if (!text || !voiceUrl || voiceUrl === 'none') {
         console.log("Cannot play TTS, missing text or voice.");
         return;
@@ -181,7 +193,7 @@ export async function playTTS(text, voiceUrl) {
             voice_sample: uploadedUrl,
         });
         console.log("TTS Generated URL:", result.url);
-        await playAudioFromUrl(result.url);
+        await playAudioFromUrl(result.url, clientId);
     } catch (error) {
         console.error("TTS generation failed:", error);
         alert("Sorry, we couldn't generate speech for that message.");

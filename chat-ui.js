@@ -99,7 +99,7 @@ function setupChat() {
                 type: 'voice_chat',
                 text: message,
                 audioUrl: result.url,
-                voiceUrl: voiceUrl
+                voiceUrl: voiceUrl // Keep voiceUrl for context
             });
             
             chatInput.value = '';
@@ -161,7 +161,7 @@ function setupChat() {
                 ttsButton.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"></path></svg>`;
                 ttsButton.onclick = () => {
                     ttsButton.disabled = true;
-                    playTTS(text, voiceUrl).finally(() => {
+                    playTTS(text, voiceUrl, clientId).finally(() => {
                          ttsButton.disabled = false;
                     });
                 };
@@ -169,13 +169,7 @@ function setupChat() {
 
                 // Add to auto-play queue if enabled and not from current user
                 if (autoPlayEnabled && clientId !== room.clientId) {
-                    if (voiceUrl && voiceUrl !== 'none') {
-                        // Has voice URL - generate TTS and add to queue
-                        addToAutoPlayQueue(text, voiceUrl);
-                    } else {
-                        // No voice URL but auto-play is on - could use default voice or skip
-                        console.log('Auto-play enabled but no voice URL for message from', username);
-                    }
+                     addToAutoPlayQueue(text, voiceUrl, null, clientId);
                 }
             }
             
@@ -267,7 +261,7 @@ function processAutoPlayQueue() {
     } else if (nextItem.text && nextItem.voiceUrl && nextItem.voiceUrl !== 'none') {
         // Generate TTS and play for text message
         console.log('Auto-playing TTS for:', nextItem.text.substring(0, 50) + '...');
-        playTTS(nextItem.text, nextItem.voiceUrl).finally(() => {
+        playTTS(nextItem.text, nextItem.voiceUrl, nextItem.clientId).finally(() => {
             isAutoPlaying = false;
             setTimeout(() => processAutoPlayQueue(), 500); // Brief delay between messages
         });
