@@ -1,3 +1,5 @@
+import { playTTS } from './audio.js';
+
 const room = new WebsimSocket();
 
 function setupChat() {
@@ -40,10 +42,12 @@ function setupChat() {
         e.preventDefault();
         const message = chatInput.value.trim();
         if (message) {
+            const myPresence = room.presence[room.clientId];
             // Broadcast the chat message
             room.send({
                 type: 'chat',
-                text: message
+                text: message,
+                voiceUrl: myPresence?.voiceUrl || 'none'
             });
             chatInput.value = '';
             chatInput.blur(); // Unfocus after sending
@@ -51,20 +55,43 @@ function setupChat() {
     });
 
     // Handle incoming chat messages for the UI
+    const originalOnMessage = room.onmessage;
     room.onmessage = (event) => {
+         if (typeof originalOnMessage === 'function') {
+            originalOnMessage(event);
+        }
+
         if (event.data.type === 'chat') {
-            const { username, text } = event.data;
+            const { username, text, voiceUrl, clientId } = event.data;
             const messageElement = document.createElement('div');
             messageElement.classList.add('chat-message');
 
+            const messageContent = document.createElement('div');
+            messageContent.classList.add('chat-message-content');
+            
             const usernameSpan = document.createElement('span');
             usernameSpan.classList.add('username');
             usernameSpan.textContent = `${username}: `;
             
             const textNode = document.createTextNode(text);
 
-            messageElement.appendChild(usernameSpan);
-            messageElement.appendChild(textNode);
+            messageContent.appendChild(usernameSpan);
+            messageContent.appendChild(textNode);
+            messageElement.appendChild(messageContent);
+            
+            if (voiceUrl && voiceUrl !== 'none') {
+                const ttsButton = document.createElement('button');
+                ttsButton.className = 'tts-button icon-button';
+                ttsButton.title = 'Read Aloud';
+                ttsButton.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"></path></svg>`;
+                ttsButton.onclick = () => {
+                    ttsButton.disabled = true;
+                    playTTS(text, voiceUrl).finally(() => {
+                         ttsButton.disabled = false;
+                    });
+                };
+                messageElement.appendChild(ttsButton);
+            }
             
             chatMessagesContainer.prepend(messageElement);
 

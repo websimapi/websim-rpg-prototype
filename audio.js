@@ -75,6 +75,68 @@ export async function startCreationMusic() {
 }
 
 
+// --- TTS and Sound Effect Player ---
+let ttsAudioContext;
+let ttsSourceNode;
+
+async function playAudioFromUrl(url) {
+    if (!ttsAudioContext) {
+        ttsAudioContext = new (window.AudioContext || window.webkitAudioContext)();
+    }
+     if (ttsAudioContext.state === 'suspended') {
+        await ttsAudioContext.resume();
+    }
+    
+    // Stop any currently playing TTS audio
+    if (ttsSourceNode) {
+        try {
+            ttsSourceNode.stop();
+            ttsSourceNode.disconnect();
+        } catch(e) { /* best effort */ }
+        ttsSourceNode = null;
+    }
+
+    try {
+        const response = await fetch(url);
+        const arrayBuffer = await response.arrayBuffer();
+        const audioBuffer = await ttsAudioContext.decodeAudioData(arrayBuffer);
+        
+        ttsSourceNode = ttsAudioContext.createBufferSource();
+        ttsSourceNode.buffer = audioBuffer;
+        ttsSourceNode.connect(ttsAudioContext.destination);
+        ttsSourceNode.start(0);
+    } catch (error) {
+        console.error("Failed to play audio from URL:", error);
+    }
+}
+
+export async function previewVoice(voiceUrl) {
+    if (!voiceUrl || voiceUrl === 'none') {
+        console.log("No voice selected to preview.");
+        return;
+    }
+    await playAudioFromUrl(voiceUrl);
+}
+
+export async function playTTS(text, voiceUrl) {
+    if (!text || !voiceUrl || voiceUrl === 'none') {
+        console.log("Cannot play TTS, missing text or voice.");
+        return;
+    }
+
+    try {
+        const result = await websim.textToSpeech({
+            text: text,
+            voice_sample: voiceUrl,
+        });
+        await playAudioFromUrl(result.url);
+    } catch (error) {
+        console.error("TTS generation failed:", error);
+        alert("Sorry, we couldn't generate speech for that message.");
+    }
+}
+
+
 // --- Header Music Control ---
 const musicToggleButton = document.getElementById('music-toggle');
 let headerAudioContext;

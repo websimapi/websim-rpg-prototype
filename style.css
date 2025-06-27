@@ -37,6 +37,7 @@ main {
     display: flex;
     justify-content: center;
     align-items: center;
+    transition: all 0.3s ease;
 }
 
 .container {
@@ -216,6 +217,26 @@ canvas {
     color: #fff;
 }
 
+.icon-button {
+    padding: 0;
+    width: 38px;
+    height: 38px;
+    border-radius: 4px;
+    flex-shrink: 0;
+}
+.icon-button:disabled {
+    color: #555;
+    border-color: #444;
+    cursor: not-allowed;
+    box-shadow: none;
+}
+
+.sound-button:hover, .sound-button.playing, .icon-button:hover:not(:disabled) {
+    color: var(--primary-color-hover);
+    border-color: var(--primary-color);
+    box-shadow: 0 0 10px var(--primary-color);
+}
+
 #chat-messages {
     flex-grow: 1;
     overflow-y: auto;
@@ -251,11 +272,30 @@ canvas {
     font-size: 0.9rem;
     line-height: 1.4;
     word-break: break-word;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+}
+
+.chat-message-content {
+    flex-grow: 1;
 }
 
 .chat-message .username {
     font-weight: 700;
     color: var(--primary-color-hover);
+}
+
+.tts-button {
+    width: 28px;
+    height: 28px;
+    padding: 4px;
+    border-width: 1px;
+}
+.tts-button svg {
+    width: 100%;
+    height: 100%;
 }
 
 #chat-form {

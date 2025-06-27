@@ -69,7 +69,7 @@
     transform: none;
 }
 
-.sound-button {
+.sound-button, .icon-button {
     background: transparent;
     border: 1px solid var(--text-color-dark);
     color: var(--text-color-dark);
@@ -82,10 +82,24 @@
     transition: all 0.3s ease;
 }
 
-.sound-button:hover, .sound-button.playing {
+.sound-button:hover, .sound-button.playing, .icon-button:hover {
     color: var(--primary-color-hover);
     border-color: var(--primary-color);
     box-shadow: 0 0 10px var(--primary-color);
+}
+
+.icon-button {
+    padding: 0;
+    width: 38px;
+    height: 38px;
+    border-radius: 4px;
+    flex-shrink: 0;
+}
+.icon-button:disabled {
+    color: #555;
+    border-color: #444;
+    cursor: not-allowed;
+    box-shadow: none;
 }
 
 

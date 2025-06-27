@@ -1,4 +1,5 @@
 import { initGame } from './game.js';
+import { previewVoice } from './audio.js';
 
 const room = new WebsimSocket();
 
@@ -36,6 +37,7 @@ function resetCreationForm() {
     document.getElementById('skin-color').value = '#F5CBA7';
     document.getElementById('top-color').value = '#922B21';
     document.getElementById('bottom-color').value = '#212F3D';
+    document.getElementById('voice-select').value = 'none';
 
     customGenderContainer.style.display = 'none';
     previewImage.style.display = 'none';
@@ -54,6 +56,7 @@ function resetCreationForm() {
     
     document.getElementById('race-select').disabled = false;
     document.getElementById('class-select').disabled = false;
+    document.getElementById('voice-select').disabled = false;
 }
 
 function renderExistingCharacters(characters) {
@@ -132,6 +135,8 @@ function populateFormForEdit(char) {
     document.getElementById('class-select').value = char.class || 'Knight';
     document.getElementById('race-select').disabled = true;
     document.getElementById('class-select').disabled = true;
+    document.getElementById('voice-select').value = char.voiceUrl || 'none';
+    document.getElementById('voice-select').disabled = true;
 
     const standardGenders = ['Male', 'Female', 'Non-binary', 'Agender'];
     if (standardGenders.includes(char.gender)) {
@@ -227,6 +232,8 @@ function setupCharacterCreation() {
     const customGenderContainer = document.getElementById('gender-custom-container');
     const customGenderInput = document.getElementById('gender-custom-input');
     const createNewHeroBtn = document.getElementById('create-new-hero-btn');
+    const voiceSelect = document.getElementById('voice-select');
+    const previewVoiceBtn = document.getElementById('preview-voice-btn');
 
     createNewHeroBtn.addEventListener('click', resetCreationForm);
 
@@ -235,8 +242,16 @@ function setupCharacterCreation() {
         else customGenderContainer.style.display = 'none';
     });
     
+    previewVoiceBtn.addEventListener('click', () => {
+        const selectedVoice = voiceSelect.value;
+        previewVoiceBtn.disabled = true;
+        previewVoice(selectedVoice).finally(() => {
+            previewVoiceBtn.disabled = false;
+        });
+    });
+
     const creationInputs = document.querySelectorAll(
-        '#character-name-input, #race-select, #class-select, #gender-select, #gender-custom-input, #hair-color, #eye-color, #skin-color, #top-color, #bottom-color, #top-pattern-input, #bottom-pattern-input'
+        '#character-name-input, #race-select, #class-select, #gender-select, #gender-custom-input, #hair-color, #eye-color, #skin-color, #top-color, #bottom-color, #top-pattern-input, #bottom-pattern-input, #voice-select'
     );
     const appearanceInputs = new Set([
         'gender-select', 'gender-custom-input', 'hair-color', 'eye-color', 
@@ -258,7 +273,11 @@ function setupCharacterCreation() {
 
     createButton.addEventListener('click', async () => {
         if (characterGenerated && characterUrl && createButton.textContent === 'Enter Aetheron') {
-            await initGame({ imageUrl: characterUrl, name: document.getElementById('character-name-input').value.trim() });
+            const characterData = {
+                 ...selectedCharacter, // contains id, imageUrl etc.
+                 name: document.getElementById('character-name-input').value.trim()
+            };
+            await initGame(characterData);
             return;
         }
 
@@ -288,6 +307,7 @@ function setupCharacterCreation() {
             bottomColor: document.getElementById('bottom-color').value,
             topPattern: document.getElementById('top-pattern-input').value.trim(),
             bottomPattern: document.getElementById('bottom-pattern-input').value.trim(),
+            voiceUrl: voiceSelect.value,
         };
 
         try {
@@ -304,11 +324,14 @@ function setupCharacterCreation() {
             }
             characterUrl = newImageUrl;
             const finalCharacterData = { ...data, prompt: finalPrompt, imageUrl: characterUrl };
+            let savedCharacter;
 
             if (isUpdate) {
                 await room.collection('character_v1').update(createButton.dataset.id, finalCharacterData);
+                savedCharacter = { ...finalCharacterData, id: createButton.dataset.id };
             } else {
-                await room.collection('character_v1').create(finalCharacterData);
+                const newRecord = await room.collection('character_v1').create(finalCharacterData);
+                savedCharacter = { ...newRecord, ...finalCharacterData };
             }
 
             previewImage.src = characterUrl;
@@ -320,12 +343,14 @@ function setupCharacterCreation() {
             createButton.textContent = 'Update Hero';
             characterGenerated = true;
             needsImageRegeneration = false;
+            selectedCharacter = savedCharacter;
             
             playAsButton.disabled = false;
-            playAsButton.onclick = async () => await initGame(finalCharacterData);
+            playAsButton.onclick = async () => await initGame(savedCharacter);
             
             document.getElementById('race-select').disabled = true;
             document.getElementById('class-select').disabled = true;
+            document.getElementById('voice-select').disabled = true;
         } catch (error) {
             console.error('Character generation/update failed:', error);
             spinnerContainer.style.display = 'none';
@@ -338,6 +363,7 @@ function setupCharacterCreation() {
             if (selectedCharacter) {
                  document.getElementById('race-select').disabled = true;
                  document.getElementById('class-select').disabled = true;
+                 document.getElementById('voice-select').disabled = true;
             }
         }
     });

@@ -533,7 +533,7 @@ export async function initGame(characterData) {
         }
 
         if (event.data.type === 'chat') {
-            const { clientId, text } = event.data;
+            const { clientId, text, voiceUrl } = event.data;
             showChatBubble(clientId, text);
         }
     };
@@ -544,7 +544,8 @@ export async function initGame(characterData) {
         y: player.position.y,
         z: player.position.z,
         spriteUrl: characterData.imageUrl,
-        name: characterData.name
+        name: characterData.name,
+        voiceUrl: characterData.voiceUrl
     });
 
     // Subscribe to presence changes
