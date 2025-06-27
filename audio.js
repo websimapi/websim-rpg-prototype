@@ -121,8 +121,16 @@ async function playAudioFromUrl(url) {
     }
 
     try {
+        // Fetch the generated audio. It may be cross-origin, so we fetch it,
+        // then upload it to our own storage to get a same-origin URL.
         const response = await fetch(url);
-        const arrayBuffer = await response.arrayBuffer();
+        const blob = await response.blob();
+        const file = new File([blob], "tts.wav", { type: "audio/wav" });
+        const sameOriginUrl = await window.websim.upload(file);
+
+        // Now fetch from our same-origin URL, which won't have CORS issues.
+        const sameOriginResponse = await fetch(sameOriginUrl);
+        const arrayBuffer = await sameOriginResponse.arrayBuffer();
         const audioBuffer = await ttsAudioContext.decodeAudioData(arrayBuffer);
         
         ttsSourceNode = ttsAudioContext.createBufferSource();
