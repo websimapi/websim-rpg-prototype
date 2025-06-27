@@ -105,13 +105,6 @@ async function getUploadedVoiceUrl(localPath) {
 }
 
 async function playAudioFromUrl(url) {
-    if (!ttsAudioContext) {
-        ttsAudioContext = new (window.AudioContext || window.webkitAudioContext)();
-    }
-     if (ttsAudioContext.state === 'suspended') {
-        await ttsAudioContext.resume();
-    }
-    
     // Stop any currently playing TTS audio
     if (ttsSourceNode) {
         try {
@@ -122,14 +115,23 @@ async function playAudioFromUrl(url) {
     }
 
     try {
-        const response = await fetch(url);
-        const arrayBuffer = await response.arrayBuffer();
-        const audioBuffer = await ttsAudioContext.decodeAudioData(arrayBuffer);
+        // Use HTML5 Audio directly instead of Web Audio API to avoid CORS issues
+        const audio = new Audio(url);
+        audio.volume = 0.4;
         
-        ttsSourceNode = ttsAudioContext.createBufferSource();
-        ttsSourceNode.buffer = audioBuffer;
-        ttsSourceNode.connect(ttsAudioContext.destination);
-        ttsSourceNode.start(0);
+        // Store reference to stop it later if needed
+        ttsSourceNode = audio;
+        
+        audio.onended = () => {
+            ttsSourceNode = null;
+        };
+        
+        audio.onerror = () => {
+            console.error("Error playing audio");
+            ttsSourceNode = null;
+        };
+        
+        await audio.play();
     } catch (error) {
         console.error("Failed to play audio from URL:", error);
     }
