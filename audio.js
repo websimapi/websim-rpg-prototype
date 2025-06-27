@@ -87,8 +87,9 @@ async function getUploadedVoiceUrl(localPath) {
     }
 
     try {
-        // Use websim.fetch to get the local asset as a blob, which can avoid certain cross-origin complexities.
-        const blob = await websim.fetch(localPath, "blob");
+        // Use standard fetch to get the local asset as a blob.
+        const response = await fetch(localPath);
+        const blob = await response.blob();
         
         const file = new File([blob], localPath.split('/').pop(), { type: blob.type });
         
