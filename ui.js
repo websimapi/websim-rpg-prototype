@@ -365,6 +365,17 @@ function setupChat() {
     const chatForm = document.getElementById('chat-form');
     const chatInput = document.getElementById('chat-input');
     const chatMessagesContainer = document.getElementById('chat-messages');
+    const uiOverlay = document.getElementById('ui-overlay');
+    const chatToggleButton = document.getElementById('chat-toggle-button');
+
+    chatToggleButton.addEventListener('click', () => {
+        uiOverlay.classList.toggle('expanded');
+        if (uiOverlay.classList.contains('expanded')) {
+             chatToggleButton.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>`;
+        } else {
+            chatToggleButton.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>`;
+        }
+    });
 
     chatForm.addEventListener('submit', (e) => {
         e.preventDefault();
