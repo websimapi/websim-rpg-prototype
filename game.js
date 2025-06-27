@@ -84,28 +84,81 @@ function updatePlayer(deltaTime) {
 function createChatBubble(text) {
     const canvas = document.createElement('canvas');
     const context = canvas.getContext('2d');
-    const padding = 10;
-    const fontSize = 48;
-    context.font = `bold ${fontSize}px Arial`;
-    const textMetrics = context.measureText(text);
-
-    canvas.width = textMetrics.width + padding * 2;
-    canvas.height = fontSize + padding * 2;
     
+    // --- Configuration ---
+    const fontSize = 24; // Smaller text for better multiline support
+    const fontFamily = 'Arial';
+    const padding = 20; // More padding for a less crowded look
+    const maxWidth = 300; // Max bubble width in pixels before wrapping
+    const lineHeight = fontSize * 1.2;
+    const maxLines = 3;
+    const borderRadius = 15;
+    const bubbleHeightInWorldUnits = 1.5; // Controls the bubble's perceived height in the game world
+
+    context.font = `bold ${fontSize}px ${fontFamily}`;
+
+    // --- Text Wrapping Logic ---
+    const words = text.split(' ');
+    let lines = [];
+    let currentLine = '';
+
+    for (let i = 0; i < words.length; i++) {
+        let testLine = currentLine + words[i] + ' ';
+        // For the last word, don't add a space
+        if (i === words.length - 1) {
+            testLine = currentLine + words[i];
+        }
+        
+        const metrics = context.measureText(testLine);
+        const testWidth = metrics.width;
+        
+        if (testWidth > maxWidth && currentLine.length > 0) {
+            lines.push(currentLine.trim());
+            currentLine = words[i] + ' ';
+        } else {
+            currentLine = testLine;
+        }
+    }
+    lines.push(currentLine.trim());
+
+    // Truncate to max lines and add ellipsis if needed
+    if (lines.length > maxLines) {
+        lines = lines.slice(0, maxLines);
+        let lastLine = lines[maxLines - 1];
+        lines[maxLines - 1] = lastLine.slice(0, -3) + '...';
+    }
+
+    // --- Canvas Sizing ---
+    let actualWidth = 0;
+    lines.forEach(line => {
+        actualWidth = Math.max(actualWidth, context.measureText(line).width);
+    });
+    
+    canvas.width = actualWidth + padding * 2;
+    canvas.height = (lines.length * lineHeight) - (lineHeight - fontSize) + padding * 2;
+
+    // --- Drawing ---
     // Background
     context.fillStyle = 'rgba(0, 0, 0, 0.7)';
     context.strokeStyle = 'white';
-    context.lineWidth = 4;
-    context.roundRect(0, 0, canvas.width, canvas.height, 15);
+    context.lineWidth = 2; // Thinner border
+    context.roundRect(0, 0, canvas.width, canvas.height, borderRadius);
     context.fill();
     context.stroke();
 
-    // Text
-    context.font = `bold ${fontSize}px Arial`;
+    // Text - re-apply settings as canvas resize can reset them
+    context.font = `bold ${fontSize}px ${fontFamily}`;
     context.fillStyle = 'white';
     context.textAlign = 'center';
-    context.textBaseline = 'middle';
-    context.fillText(text, canvas.width / 2, canvas.height / 2);
+    context.textBaseline = 'top';
+
+    const textX = canvas.width / 2;
+    let textY = padding;
+
+    for (const line of lines) {
+        context.fillText(line, textX, textY);
+        textY += lineHeight;
+    }
 
     const texture = new THREE.CanvasTexture(canvas);
     texture.needsUpdate = true;
@@ -114,7 +167,7 @@ function createChatBubble(text) {
     const sprite = new THREE.Sprite(material);
     
     const aspect = canvas.width / canvas.height;
-    sprite.scale.set(aspect * 2, 2, 1);
+    sprite.scale.set(aspect * bubbleHeightInWorldUnits, bubbleHeightInWorldUnits, 1);
     
     return sprite;
 }
