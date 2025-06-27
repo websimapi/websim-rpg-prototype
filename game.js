@@ -9,6 +9,8 @@ const playerSize = 2;
 let keys = {};
 let gameStarted = false;
 let chatInputActive = false;
+// New variables for click-to-move
+let raycaster, mouse, targetPosition = null, ground;
 
 // --- Multiplayer Variables ---
 const room = new WebsimSocket();
@@ -47,21 +49,62 @@ function animate() {
     renderer.render(scene, camera);
 }
 
+// --- Click to Move ---
+function onMouseClick(event) {
+    // Don't move if typing in chat
+    if (chatInputActive) return;
+
+    // Calculate mouse position in normalized device coordinates (-1 to +1)
+    mouse.x = (event.clientX / window.innerWidth) * 2 - 1;
+    mouse.y = - (event.clientY / window.innerHeight) * 2 + 1;
+
+    // Update the picking ray with the camera and mouse position
+    raycaster.setFromCamera(mouse, camera);
+
+    // Check for intersections with the ground plane
+    const intersects = raycaster.intersectObject(ground);
+
+    if (intersects.length > 0) {
+        // A click on the ground was detected
+        targetPosition = intersects[0].point;
+        // Keep the player sprite at its correct Y height, not on the ground plane itself
+        targetPosition.y = player.position.y;
+    }
+}
+
 // --- Player & Camera Movement ---
 function updatePlayer(deltaTime) {
     const previousPosition = player.position.clone();
-    playerVelocity.set(0, 0, 0);
+    
+    const isMovingWithKeys = !chatInputActive && (keys['w'] || keys['arrowup'] || keys['s'] || keys['arrowdown'] || keys['a'] || keys['arrowleft'] || keys['d'] || keys['arrowright']);
 
-    if (!chatInputActive) {
+    // Keyboard movement overrides click-to-move
+    if (isMovingWithKeys) {
+        targetPosition = null; // Cancel click-to-move
+        playerVelocity.set(0, 0, 0);
         if (keys['w'] || keys['arrowup']) playerVelocity.z -= 1;
         if (keys['s'] || keys['arrowdown']) playerVelocity.z += 1;
         if (keys['a'] || keys['arrowleft']) playerVelocity.x -= 1;
         if (keys['d'] || keys['arrowright']) playerVelocity.x += 1;
-    }
 
-    if (playerVelocity.length() > 0) {
-        playerVelocity.normalize().multiplyScalar(playerSpeed * deltaTime);
-        player.position.add(playerVelocity);
+        if (playerVelocity.lengthSq() > 0) {
+            playerVelocity.normalize().multiplyScalar(playerSpeed * deltaTime);
+            player.position.add(playerVelocity);
+        }
+    } 
+    // If no keyboard input, check for click-to-move target
+    else if (targetPosition) {
+        const direction = targetPosition.clone().sub(player.position);
+        const distanceToTarget = direction.length();
+
+        if (distanceToTarget < 0.1) {
+            // Arrived at destination
+            targetPosition = null;
+        } else {
+            const moveStep = playerSpeed * deltaTime;
+            // Move by one step, but don't overshoot the target
+            player.position.add(direction.normalize().multiplyScalar(Math.min(moveStep, distanceToTarget)));
+        }
     }
     
     // Update camera to follow player
@@ -335,7 +378,7 @@ export async function initGame(characterData) {
     groundTexture.repeat.set(50, 50);
     const groundMaterial = new THREE.MeshStandardMaterial({ map: groundTexture });
     const groundGeometry = new THREE.PlaneGeometry(200, 200);
-    const ground = new THREE.Mesh(groundGeometry, groundMaterial);
+    ground = new THREE.Mesh(groundGeometry, groundMaterial);
     ground.rotation.x = -Math.PI / 2;
     ground.receiveShadow = true;
     scene.add(ground);
@@ -347,6 +390,10 @@ export async function initGame(characterData) {
     player.scale.set(playerSize, playerSize, playerSize);
     player.position.y = playerSize / 2; // Position sprite slightly above the ground
     scene.add(player);
+
+    // Raycaster for click-to-move
+    raycaster = new THREE.Raycaster();
+    mouse = new THREE.Vector2();
 
     // Initialize multiplayer connection
     await room.initialize();
@@ -380,6 +427,7 @@ export async function initGame(characterData) {
     handlePresenceUpdate();
 
     // Event Listeners
+    renderer.domElement.addEventListener('click', onMouseClick, false);
     window.addEventListener('resize', onWindowResize, false);
     
     document.addEventListener('keydown', (event) => {
