@@ -11,6 +11,11 @@ let gameStarted = false;
 let chatInputActive = false;
 // New variables for click-to-move
 let raycaster, mouse, targetPosition = null, ground;
+// New variables for zoom
+const baseCameraOffset = new THREE.Vector3(0, 15, 10);
+let zoomLevel = 1.0;
+const minZoom = 0.5;
+const maxZoom = 2.0;
 
 // --- Multiplayer Variables ---
 const room = new WebsimSocket();
@@ -72,6 +77,22 @@ function onMouseClick(event) {
     }
 }
 
+// --- Zoom with Mouse Wheel ---
+function onMouseWheel(event) {
+    // Prevent the default scrolling behavior of the page.
+    event.preventDefault();
+
+    // Don't zoom if the user is typing in the chat input.
+    if (chatInputActive) return;
+
+    // Adjust the zoom level based on the scroll direction.
+    // A smaller multiplier provides a smoother zoom experience.
+    zoomLevel -= event.deltaY * 0.005;
+
+    // Clamp the zoom level to ensure it stays within the defined min/max range.
+    zoomLevel = Math.max(minZoom, Math.min(maxZoom, zoomLevel));
+}
+
 // --- Player & Camera Movement ---
 function updatePlayer(deltaTime) {
     const previousPosition = player.position.clone();
@@ -108,9 +129,8 @@ function updatePlayer(deltaTime) {
     }
     
     // Update camera to follow player
-    camera.position.x = player.position.x;
-    camera.position.z = player.position.z + 10;
-    camera.position.y = player.position.y + 15;
+    const cameraOffset = baseCameraOffset.clone().divideScalar(zoomLevel);
+    camera.position.copy(player.position).add(cameraOffset);
     camera.lookAt(player.position);
 
     // Send presence update if position changed
@@ -428,6 +448,7 @@ export async function initGame(characterData) {
 
     // Event Listeners
     renderer.domElement.addEventListener('click', onMouseClick, false);
+    renderer.domElement.addEventListener('wheel', onMouseWheel, { passive: false });
     window.addEventListener('resize', onWindowResize, false);
     
     document.addEventListener('keydown', (event) => {
