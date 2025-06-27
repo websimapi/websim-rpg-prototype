@@ -1,16 +1,22 @@
 import * as THREE from 'three';
-import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { stopCreationMusic } from './audio.js';
+import { Sky } from 'three/addons/objects/Sky.js';
 
 // --- Game Variables ---
-let scene, camera, renderer, controls;
-let sphereMesh;
-const keys = {};
-let gameStarted = false; // Control game loop start
-
-const maxRotationAngle = (5 / 9) * Math.PI; // 100 degrees
-const minPolar = (60 * Math.PI) / 180;
-const maxPolar = (110 * Math.PI) / 180;
+let scene, camera, renderer, sky, sun;
+let player, playerVelocity = new THREE.Vector3();
+const playerSpeed = 10.0;
+const playerSize = 2;
+let keys = {};
+let gameStarted = false;
+let chatInputActive = false;
+// New variables for click-to-move
+let raycaster, mouse, targetPosition = null, ground;
+// New variables for zoom
+const baseCameraOffset = new THREE.Vector3(0, 15, 10);
+let zoomLevel = 1.0;
+const minZoom = 0.5;
+const maxZoom = 3.0;
 
 // --- Multiplayer Variables ---
 const room = new WebsimSocket();
@@ -31,10 +37,8 @@ manager.onLoad = () => {
     loaderElement.style.display = 'none';
     uiOverlay.style.display = 'block';
     console.log('Assets loaded, starting game.');
-    if (!gameStarted) {
-        gameStarted = true;
-        animate(); // Start the game loop only after everything is loaded
-    }
+    gameStarted = true;
+    animate(); // Start the game loop only after everything is loaded
 };
 
 manager.onError = (url) => {
@@ -45,105 +49,247 @@ manager.onError = (url) => {
 function animate() {
     if (!gameStarted) return;
     requestAnimationFrame(animate);
-
-    // Arrow key controls
-    if (controls && !document.getElementById('chat-input')?.matches(':focus')) {
-        const azimuthSpeed = 0.02;
-        const polarSpeed = 0.02;
-
-        let azimuthAngle = controls.getAzimuthalAngle();
-        let polarAngle = controls.getPolarAngle();
-
-        if (keys['arrowleft'] || keys['a']) {
-            azimuthAngle -= azimuthSpeed;
-        }
-        if (keys['arrowright'] || keys['d']) {
-            azimuthAngle += azimuthSpeed;
-        }
-        if (keys['arrowup'] || keys['w']) {
-            polarAngle -= polarSpeed;
-        }
-        if (keys['arrowdown'] || keys['s']) {
-            polarAngle += polarSpeed;
-        }
-
-        // Clamp values
-        const clampedAzimuth = Math.max(controls.minAzimuthAngle, Math.min(controls.maxAzimuthAngle, azimuthAngle));
-        const clampedPolar = Math.max(controls.minPolarAngle, Math.min(controls.maxPolarAngle, polarAngle));
-
-        const distance = camera.position.length();
-        const newPosition = new THREE.Vector3();
-        newPosition.setFromSphericalCoords(distance, clampedPolar, clampedAzimuth);
-
-        camera.position.copy(newPosition);
-    }
-
-    if (controls.enableDamping) {
-        controls.update();
-    }
+    const deltaTime = 0.016; // a simplified delta time
+    updatePlayer(deltaTime);
+    updateChatBubbles();
     renderer.render(scene, camera);
 }
 
-async function loadImageAndSetupSphere() {
-    const loaderElement = document.getElementById('loader');
-    try {
-        loaderElement.querySelector('p').textContent = 'Conjuring a vision for a new realm...';
-        loaderElement.style.display = 'flex';
+// --- Click to Move ---
+function onMouseClick(event) {
+    // Don't move if typing in chat
+    if (chatInputActive) return;
 
-        // Use AI to generate a creative prompt for the panoramic background
-        const promptCompletion = await websim.chat.completions.create({
-            messages: [{
-                role: "system",
-                content: `You are a creative assistant that generates vivid, concise prompts for an AI image generator. The prompt should describe a 360-degree seamless equirectangular panoramic fantasy landscape. Focus on creating a unique and epic atmosphere. Respond with only the prompt text and nothing else.`
-            }, {
-                role: "user",
-                content: "Generate a new fantasy landscape prompt."
-            }]
-        });
-        const panoramicPrompt = promptCompletion.content;
+    // Calculate mouse position in normalized device coordinates (-1 to +1)
+    mouse.x = (event.clientX / window.innerWidth) * 2 - 1;
+    mouse.y = - (event.clientY / window.innerHeight) * 2 + 1;
 
-        loaderElement.querySelector('p').textContent = 'Generating panoramic image, this may take a moment...';
+    // Update the picking ray with the camera and mouse position
+    raycaster.setFromCamera(mouse, camera);
 
-        const imageResult = await websim.imageGen({
-            prompt: panoramicPrompt,
-            width: 2048,
-            height: 1024,
-        });
+    // Check for intersections with the ground plane
+    const intersects = raycaster.intersectObject(ground);
 
-        if (!imageResult || !imageResult.url) {
-            throw new Error("Image generation failed or returned no URL.");
-        }
-
-        loaderElement.querySelector('p').textContent = 'Loading image texture...';
-        
-        // Wrap texture loading in a promise to await its completion
-        await new Promise((resolve, reject) => {
-            textureLoader.load(
-                imageResult.url,
-                (texture) => { // onLoad
-                    texture.mapping = THREE.EquirectangularReflectionMapping;
-                    const geometry = new THREE.SphereGeometry(50, 60, 40);
-                    const material = new THREE.MeshBasicMaterial({ map: texture, side: THREE.BackSide });
-                    sphereMesh = new THREE.Mesh(geometry, material);
-                    scene.add(sphereMesh);
-                    sphereMesh.rotation.y = (2 / 4) * Math.PI;
-                    resolve();
-                },
-                undefined, // onProgress
-                (err) => reject(err) // onError
-            );
-        });
-
-    } catch (error) {
-        console.error("Error in loadImageAndSetupSphere:", error);
-        loaderElement.querySelector('p').textContent = 'Error generating or loading image. Please try refreshing.';
-        const errPre = document.createElement('pre');
-        errPre.textContent = error.message ? error.message : JSON.stringify(error, null, 2);
-        loaderElement.appendChild(errPre);
-        throw error; // Re-throw to be caught by initGame
+    if (intersects.length > 0) {
+        // A click on the ground was detected
+        targetPosition = intersects[0].point;
+        // Keep the player sprite at its correct Y height, not on the ground plane itself
+        targetPosition.y = player.position.y;
     }
 }
 
+// --- Zoom with Mouse Wheel ---
+function onMouseWheel(event) {
+    // Prevent the default scrolling behavior of the page.
+    event.preventDefault();
+
+    // Don't zoom if the user is typing in the chat input.
+    if (chatInputActive) return;
+
+    // Adjust the zoom level based on the scroll direction.
+    // A smaller multiplier provides a smoother zoom experience.
+    zoomLevel -= event.deltaY * 0.005;
+
+    // Clamp the zoom level to ensure it stays within the defined min/max range.
+    zoomLevel = Math.max(minZoom, Math.min(maxZoom, zoomLevel));
+}
+
+// --- Player & Camera Movement ---
+function updatePlayer(deltaTime) {
+    const previousPosition = player.position.clone();
+    
+    const isMovingWithKeys = !chatInputActive && (keys['w'] || keys['arrowup'] || keys['s'] || keys['arrowdown'] || keys['a'] || keys['arrowleft'] || keys['d'] || keys['arrowright']);
+
+    // Keyboard movement overrides click-to-move
+    if (isMovingWithKeys) {
+        targetPosition = null; // Cancel click-to-move
+        playerVelocity.set(0, 0, 0);
+        if (keys['w'] || keys['arrowup']) playerVelocity.z -= 1;
+        if (keys['s'] || keys['arrowdown']) playerVelocity.z += 1;
+        if (keys['a'] || keys['arrowleft']) playerVelocity.x -= 1;
+        if (keys['d'] || keys['arrowright']) playerVelocity.x += 1;
+
+        if (playerVelocity.lengthSq() > 0) {
+            playerVelocity.normalize().multiplyScalar(playerSpeed * deltaTime);
+            player.position.add(playerVelocity);
+        }
+    } 
+    // If no keyboard input, check for click-to-move target
+    else if (targetPosition) {
+        const direction = targetPosition.clone().sub(player.position);
+        const distanceToTarget = direction.length();
+
+        if (distanceToTarget < 0.1) {
+            // Arrived at destination
+            targetPosition = null;
+        } else {
+            const moveStep = playerSpeed * deltaTime;
+            // Move by one step, but don't overshoot the target
+            player.position.add(direction.normalize().multiplyScalar(Math.min(moveStep, distanceToTarget)));
+        }
+    }
+    
+    // Update camera to follow player
+    const cameraOffset = baseCameraOffset.clone().divideScalar(zoomLevel);
+    camera.position.copy(player.position).add(cameraOffset);
+    camera.lookAt(player.position);
+
+    // Send presence update if position changed
+    if (!player.position.equals(previousPosition)) {
+        room.updatePresence({
+            x: player.position.x,
+            y: player.position.y,
+            z: player.position.z
+        });
+    }
+}
+
+// --- Chat Bubble Logic ---
+function createChatBubble(text) {
+    const canvas = document.createElement('canvas');
+    const context = canvas.getContext('2d');
+    
+    // --- Configuration ---
+    const fontSize = 24; // Smaller text for better multiline support
+    const fontFamily = 'Arial';
+    const padding = 20; // More padding for a less crowded look
+    const maxWidth = 300; // Max bubble width in pixels before wrapping
+    const lineHeight = fontSize * 1.2;
+    const maxLines = 3;
+    const borderRadius = 15;
+    const bubbleHeightInWorldUnits = 1.5; // Controls the bubble's perceived height in the game world
+
+    context.font = `bold ${fontSize}px ${fontFamily}`;
+
+    // --- Text Wrapping Logic ---
+    const words = text.split(' ');
+    let lines = [];
+    let currentLine = '';
+
+    for (let i = 0; i < words.length; i++) {
+        let testLine = currentLine + words[i] + ' ';
+        // For the last word, don't add a space
+        if (i === words.length - 1) {
+            testLine = currentLine + words[i];
+        }
+        
+        const metrics = context.measureText(testLine);
+        const testWidth = metrics.width;
+        
+        if (testWidth > maxWidth && currentLine.length > 0) {
+            lines.push(currentLine.trim());
+            currentLine = words[i] + ' ';
+        } else {
+            currentLine = testLine;
+        }
+    }
+    lines.push(currentLine.trim());
+
+    // Truncate to max lines and add ellipsis if needed
+    if (lines.length > maxLines) {
+        lines = lines.slice(0, maxLines);
+        let lastLine = lines[maxLines - 1];
+        lines[maxLines - 1] = lastLine.slice(0, -3) + '...';
+    }
+
+    // --- Canvas Sizing ---
+    let actualWidth = 0;
+    lines.forEach(line => {
+        actualWidth = Math.max(actualWidth, context.measureText(line).width);
+    });
+    
+    canvas.width = actualWidth + padding * 2;
+    canvas.height = (lines.length * lineHeight) - (lineHeight - fontSize) + padding * 2;
+
+    // --- Drawing ---
+    // Background
+    context.fillStyle = 'rgba(0, 0, 0, 0.7)';
+    context.strokeStyle = 'white';
+    context.lineWidth = 2; // Thinner border
+    context.roundRect(0, 0, canvas.width, canvas.height, borderRadius);
+    context.fill();
+    context.stroke();
+
+    // Text - re-apply settings as canvas resize can reset them
+    context.font = `bold ${fontSize}px ${fontFamily}`;
+    context.fillStyle = 'white';
+    context.textAlign = 'center';
+    context.textBaseline = 'top';
+
+    const textX = canvas.width / 2;
+    let textY = padding;
+
+    for (const line of lines) {
+        context.fillText(line, textX, textY);
+        textY += lineHeight;
+    }
+
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.needsUpdate = true;
+
+    const material = new THREE.SpriteMaterial({ map: texture, transparent: true });
+    const sprite = new THREE.Sprite(material);
+    
+    const aspect = canvas.width / canvas.height;
+    sprite.scale.set(aspect * bubbleHeightInWorldUnits, bubbleHeightInWorldUnits, 1);
+    
+    return sprite;
+}
+
+function showChatBubble(clientId, text) {
+    let targetObject;
+    if (clientId === room.clientId) {
+        targetObject = player;
+    } else if (players[clientId]) {
+        targetObject = players[clientId].sprite;
+    } else {
+        return; // Player not found
+    }
+
+    // Remove existing chat bubble if any
+    if (targetObject.chatBubble) {
+        scene.remove(targetObject.chatBubble);
+        targetObject.chatBubble.material.map.dispose();
+        targetObject.chatBubble.material.dispose();
+    }
+
+    const chatBubble = createChatBubble(text);
+    targetObject.chatBubble = chatBubble;
+    targetObject.chatBubble.createdAt = Date.now();
+    scene.add(chatBubble);
+}
+
+function updateChatBubbles() {
+    const allPlayerSprites = { ...Object.values(players).map(p => p.sprite), [room.clientId]: player };
+    const now = Date.now();
+    const bubbleDuration = 7000; // 7 seconds
+    const fadeDuration = 1000; // Last 1 second is for fading out
+
+    for (const clientId in allPlayerSprites) {
+        const sprite = allPlayerSprites[clientId];
+        if (sprite && sprite.chatBubble) {
+            // Position bubble above player
+            sprite.chatBubble.position.copy(sprite.position);
+            sprite.chatBubble.position.y += playerSize * 1.5;
+
+            const elapsedTime = now - sprite.chatBubble.createdAt;
+
+            if (elapsedTime > bubbleDuration) {
+                // Time's up, remove the bubble
+                scene.remove(sprite.chatBubble);
+                if (sprite.chatBubble.material.map) sprite.chatBubble.material.map.dispose();
+                sprite.chatBubble.material.dispose();
+                sprite.chatBubble = null;
+            } else if (elapsedTime > bubbleDuration - fadeDuration) {
+                // Time to fade out
+                const timeToFade = bubbleDuration - elapsedTime;
+                sprite.chatBubble.material.opacity = Math.max(0, timeToFade / fadeDuration);
+            }
+        }
+    }
+}
+
+// --- Window Resize ---
 function onWindowResize() {
     if (!camera || !renderer) return;
     camera.aspect = window.innerWidth / window.innerHeight;
@@ -151,60 +297,210 @@ function onWindowResize() {
     renderer.setSize(window.innerWidth, window.innerHeight);
 }
 
+// --- Multiplayer Logic ---
+function handlePresenceUpdate() {
+    // Note: room.presence is already updated by the time this callback is fired.
+    const currentPresence = room.presence;
+    const myId = room.clientId;
+
+    // Add or update other players based on presence data
+    for (const clientId in currentPresence) {
+        if (clientId === myId) continue;
+
+        const playerData = currentPresence[clientId];
+        // Ensure player data is complete before rendering
+        if (!playerData.spriteUrl || playerData.x === undefined) {
+            continue;
+        }
+
+        if (players[clientId]) {
+            // Player exists, update their position
+            players[clientId].sprite.position.set(playerData.x, playerData.y, playerData.z);
+        } else {
+            // New player has joined
+            console.log(`Player ${clientId} joining`);
+            const playerTexture = textureLoader.load(playerData.spriteUrl);
+            const playerMaterial = new THREE.SpriteMaterial({ map: playerTexture, transparent: true });
+            const newPlayerSprite = new THREE.Sprite(playerMaterial);
+            newPlayerSprite.scale.set(playerSize, playerSize, playerSize);
+            newPlayerSprite.position.set(playerData.x, playerData.y, playerData.z);
+            scene.add(newPlayerSprite);
+            players[clientId] = { sprite: newPlayerSprite };
+        }
+    }
+
+    // Remove players who have left
+    for (const clientId in players) {
+        if (!currentPresence[clientId]) {
+            console.log(`Player ${clientId} leaving`);
+            // Clean up Three.js objects to free memory
+            if (players[clientId].sprite.material.map) {
+                players[clientId].sprite.material.map.dispose();
+            }
+            players[clientId].sprite.material.dispose();
+            if (players[clientId].sprite.chatBubble) {
+                scene.remove(players[clientId].sprite.chatBubble);
+                if (players[clientId].sprite.chatBubble.material.map) {
+                    players[clientId].sprite.chatBubble.material.map.dispose();
+                }
+                players[clientId].sprite.chatBubble.material.dispose();
+            }
+            scene.remove(players[clientId].sprite);
+            delete players[clientId];
+        }
+    }
+}
+
 // --- Initialization ---
 export async function initGame(characterData) {
     stopCreationMusic();
     
     document.getElementById('character-creation-screen').style.display = 'none';
-    const gameContainer = document.getElementById('game-container');
-    gameContainer.style.display = 'block';
+    document.getElementById('game-container').style.display = 'block';
 
     // Scene
     scene = new THREE.Scene();
 
     // Camera
     camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
-    camera.position.set(0, 0, 0.1);
+    camera.position.set(0, 15, 10);
+    camera.lookAt(0, 0, 0);
 
     // Renderer
+    const gameContainer = document.getElementById('game-container');
     renderer = new THREE.WebGLRenderer({ antialias: true, stencil: false });
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.setPixelRatio(window.devicePixelRatio);
-    if(gameContainer.firstChild) {
-         gameContainer.removeChild(gameContainer.firstChild);
-    }
+    renderer.shadowMap.enabled = true;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 0.5;
     gameContainer.insertBefore(renderer.domElement, gameContainer.firstChild);
 
-    // OrbitControls
-    controls = new OrbitControls(camera, renderer.domElement);
-    controls.enablePan = false;
-    controls.enableZoom = true;
-    controls.rotateSpeed = -0.3;
+    // Lighting
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.5);
+    scene.add(ambientLight);
 
-    controls.minAzimuthAngle = -maxRotationAngle;
-    controls.maxAzimuthAngle = maxRotationAngle;
+    const directionalLight = new THREE.DirectionalLight(0xffffff, 1.5);
+    directionalLight.castShadow = true;
+    directionalLight.shadow.mapSize.width = 1024;
+    directionalLight.shadow.mapSize.height = 1024;
+    scene.add(directionalLight);
 
-    controls.enableDamping = true;
-    controls.dampingFactor = 0.05;
+    // Sky and Sun
+    sky = new Sky();
+    sky.scale.setScalar(450000);
+    scene.add(sky);
 
-    controls.minPolarAngle = minPolar;
-    controls.maxPolarAngle = maxPolar;
+    sun = new THREE.Vector3();
+    const pmremGenerator = new THREE.PMREMGenerator(renderer);
+    let renderTarget;
+    
+    function updateSun() {
+        const effectController = {
+            turbidity: 10,
+            rayleigh: 3,
+            mieCoefficient: 0.005,
+            mieDirectionalG: 0.7,
+            elevation: 2, // low in the sky, like dusk
+            azimuth: 180, // from behind
+        };
 
-    // Load image and set up the sphere. Errors will be caught and displayed.
-    try {
-        await loadImageAndSetupSphere();
-    } catch (e) {
-        console.error("Halting game initialization due to scene setup failure.");
-        return; // Stop if the background couldn't be loaded
+        const uniforms = sky.material.uniforms;
+        uniforms['turbidity'].value = effectController.turbidity;
+        uniforms['rayleigh'].value = effectController.rayleigh;
+        uniforms['mieCoefficient'].value = effectController.mieCoefficient;
+        uniforms['mieDirectionalG'].value = effectController.mieDirectionalG;
+
+        const phi = THREE.MathUtils.degToRad(90 - effectController.elevation);
+        const theta = THREE.MathUtils.degToRad(effectController.azimuth);
+
+        sun.setFromSphericalCoords(1, phi, theta);
+
+        uniforms['sunPosition'].value.copy(sun);
+
+        directionalLight.position.copy(sun).multiplyScalar(50);
+
+        if (renderTarget !== undefined) renderTarget.dispose();
+        
+        const skyScene = new THREE.Scene();
+        skyScene.add(sky);
+        renderTarget = pmremGenerator.fromScene(skyScene);
+        
+        scene.environment = renderTarget.texture;
+        scene.background = renderTarget.texture; // Use the same texture for the background
     }
 
+    updateSun();
+
+    // Ground
+    const groundTexture = textureLoader.load('ground-texture.png');
+    groundTexture.wrapS = THREE.RepeatWrapping;
+    groundTexture.wrapT = THREE.RepeatWrapping;
+    groundTexture.repeat.set(50, 50);
+    const groundMaterial = new THREE.MeshStandardMaterial({ map: groundTexture });
+    const groundGeometry = new THREE.PlaneGeometry(200, 200);
+    ground = new THREE.Mesh(groundGeometry, groundMaterial);
+    ground.rotation.x = -Math.PI / 2;
+    ground.receiveShadow = true;
+    scene.add(ground);
+
+    // Player
+    const playerTexture = textureLoader.load(characterData.imageUrl);
+    const playerMaterial = new THREE.SpriteMaterial({ map: playerTexture, transparent: true });
+    player = new THREE.Sprite(playerMaterial);
+    player.scale.set(playerSize, playerSize, playerSize);
+    player.position.y = playerSize / 2; // Position sprite slightly above the ground
+    scene.add(player);
+
+    // Raycaster for click-to-move
+    raycaster = new THREE.Raycaster();
+    mouse = new THREE.Vector2();
+
+    // Initialize multiplayer connection
+    await room.initialize();
+    
+    // Handle chat messages - chain with existing handler from chat-ui.js
+    const originalOnMessage = room.onmessage;
+    room.onmessage = (event) => {
+        if (typeof originalOnMessage === 'function') {
+            originalOnMessage(event);
+        }
+
+        if (event.data.type === 'chat') {
+            const { clientId, text } = event.data;
+            showChatBubble(clientId, text);
+        }
+    };
+
+    // Set initial presence for this client
+    room.updatePresence({
+        x: player.position.x,
+        y: player.position.y,
+        z: player.position.z,
+        spriteUrl: characterData.imageUrl,
+        name: characterData.name
+    });
+
+    // Subscribe to presence changes
+    room.subscribePresence(handlePresenceUpdate);
+
+    // Immediately process any players already in the room
+    handlePresenceUpdate();
+
     // Event Listeners
+    renderer.domElement.addEventListener('click', onMouseClick, false);
+    renderer.domElement.addEventListener('wheel', onMouseWheel, { passive: false });
     window.addEventListener('resize', onWindowResize, false);
     
     document.addEventListener('keydown', (event) => {
+        if (chatInputActive && event.key === 'Escape') {
+            document.getElementById('chat-input').blur();
+        }
         keys[event.key.toLowerCase()] = true;
     });
     document.addEventListener('keyup', (event) => (keys[event.key.toLowerCase()] = false));
 
-    // Animation loop is started by the LoadingManager when the texture is loaded.
+    const chatInput = document.getElementById('chat-input');
+    chatInput.addEventListener('focus', () => chatInputActive = true);
+    chatInput.addEventListener('blur', () => chatInputActive = false);
 }
