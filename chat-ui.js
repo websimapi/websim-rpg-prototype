@@ -2,6 +2,10 @@ import { playTTS } from './audio.js';
 
 const room = new WebsimSocket();
 
+let autoPlayEnabled = false;
+let audioQueue = [];
+let isPlayingAudio = false;
+
 function setupChat() {
     const chatForm = document.getElementById('chat-form');
     const chatInput = document.getElementById('chat-input');
@@ -11,6 +15,29 @@ function setupChat() {
     const chatToggleButton = document.getElementById('chat-toggle-button');
     const chatCollapseButton = document.getElementById('chat-collapse-button');
     const voiceMessageBtn = document.getElementById('voice-message-btn');
+
+    // Add auto play toggle to chat header
+    const chatHeader = document.getElementById('chat-header');
+    const headerTitle = chatHeader.querySelector('span');
+    const headerControls = document.createElement('div');
+    headerControls.className = 'chat-header-controls';
+    
+    const autoPlayToggle = document.createElement('button');
+    autoPlayToggle.className = 'auto-play-toggle';
+    autoPlayToggle.title = 'Auto Play Messages';
+    autoPlayToggle.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>`;
+    
+    autoPlayToggle.addEventListener('click', () => {
+        autoPlayEnabled = !autoPlayEnabled;
+        autoPlayToggle.classList.toggle('active', autoPlayEnabled);
+        autoPlayToggle.title = autoPlayEnabled ? 'Disable Auto Play' : 'Auto Play Messages';
+    });
+
+    headerControls.appendChild(autoPlayToggle);
+    headerControls.appendChild(chatCollapseButton);
+    
+    chatHeader.removeChild(chatCollapseButton);
+    chatHeader.appendChild(headerControls);
 
     // Toggle the entire chat window visibility
     chatToggleButton.addEventListener('click', () => {
@@ -129,7 +156,7 @@ function setupChat() {
                 const ttsButton = document.createElement('button');
                 ttsButton.className = 'tts-button icon-button';
                 ttsButton.title = 'Read Aloud';
-                ttsButton.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"></path></svg>`;
+                ttsButton.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"></path></svg>`;
                 ttsButton.onclick = () => {
                     ttsButton.disabled = true;
                     playTTS(text, voiceUrl).finally(() => {
@@ -137,6 +164,12 @@ function setupChat() {
                     });
                 };
                 messageElement.appendChild(ttsButton);
+
+                // Auto play if enabled
+                if (autoPlayEnabled) {
+                    audioQueue.push({ text, voiceUrl });
+                    processAudioQueue();
+                }
             }
             
             chatMessagesContainer.prepend(messageElement);
@@ -171,7 +204,7 @@ function setupChat() {
             const playButton = document.createElement('button');
             playButton.className = 'tts-button icon-button';
             playButton.title = 'Play Voice Message';
-            playButton.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>`;
+            playButton.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>`;
             playButton.onclick = () => {
                 playButton.disabled = true;
                 playVoiceMessage(audioUrl, clientId).finally(() => {
@@ -179,6 +212,12 @@ function setupChat() {
                 });
             };
             messageElement.appendChild(playButton);
+            
+            // Auto play if enabled
+            if (autoPlayEnabled) {
+                audioQueue.push({ audioUrl, clientId });
+                processAudioQueue();
+            }
             
             chatMessagesContainer.prepend(messageElement);
 
@@ -198,6 +237,32 @@ function setupChat() {
     chatWindow.classList.add('messages-visible');
     chatCollapseButton.classList.add('messages-visible');
     chatCollapseButton.title = 'Hide Chat History';
+}
+
+function processAudioQueue() {
+    if (isPlayingAudio || audioQueue.length === 0) {
+        return;
+    }
+
+    const audioItem = audioQueue.shift();
+    isPlayingAudio = true;
+
+    if (audioItem.audioUrl) {
+        // Voice message
+        playVoiceMessage(audioItem.audioUrl, audioItem.clientId).finally(() => {
+            isPlayingAudio = false;
+            processAudioQueue();
+        });
+    } else if (audioItem.text && audioItem.voiceUrl) {
+        // TTS message
+        playTTS(audioItem.text, audioItem.voiceUrl).finally(() => {
+            isPlayingAudio = false;
+            processAudioQueue();
+        });
+    } else {
+        isPlayingAudio = false;
+        processAudioQueue();
+    }
 }
 
 // Helper function to get uploaded voice URL (similar to audio.js)

@@ -165,6 +165,44 @@ canvas {
     font-family: var(--primary-font);
     font-weight: 700;
     color: var(--primary-color-hover);
+    gap: 8px;
+}
+
+.chat-header-controls {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.auto-play-toggle {
+    background: transparent;
+    border: 1px solid var(--text-color-dark);
+    color: var(--text-color-dark);
+    cursor: pointer;
+    padding: 2px;
+    border-radius: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s ease;
+    width: 20px;
+    height: 20px;
+}
+
+.auto-play-toggle:hover {
+    color: var(--primary-color-hover);
+    border-color: var(--primary-color);
+}
+
+.auto-play-toggle.active {
+    background-color: var(--primary-color);
+    border-color: var(--primary-color);
+    color: #fff;
+}
+
+.auto-play-toggle svg {
+    width: 12px;
+    height: 12px;
 }
 
 .chat-control-button {
@@ -326,9 +364,9 @@ canvas {
 }
 
 .tts-button {
-    width: 28px;
-    height: 28px;
-    padding: 4px;
+    width: 14px;
+    height: 14px;
+    padding: 2px;
     border-width: 1px;
 }
 .tts-button svg {
