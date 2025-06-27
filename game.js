@@ -88,6 +88,14 @@ function onMouseClick(event) {
     if (intersects.length > 0) {
         // A click on the ground was detected
         targetPosition = intersects[0].point;
+
+        // --- Clamp target position to map bounds ---
+        const mapSize = 200;
+        const border = 10;
+        const limit = (mapSize / 2) - border;
+        targetPosition.x = Math.max(-limit, Math.min(limit, targetPosition.x));
+        targetPosition.z = Math.max(-limit, Math.min(limit, targetPosition.z));
+        
         // Keep the player sprite at its correct Y height, not on the ground plane itself
         targetPosition.y = player.position.y;
     }
@@ -143,6 +151,13 @@ function updatePlayer(deltaTime) {
             player.position.add(direction.normalize().multiplyScalar(Math.min(moveStep, distanceToTarget)));
         }
     }
+    
+    // --- Clamp player position to map bounds ---
+    const mapSize = 200;
+    const border = 10;
+    const limit = (mapSize / 2) - border;
+    player.position.x = Math.max(-limit, Math.min(limit, player.position.x));
+    player.position.z = Math.max(-limit, Math.min(limit, player.position.z));
     
     // --- Update Camera ---
     // Camera rotation and pitch from arrow keys
