@@ -94,7 +94,7 @@ async function loadImageAndSetupSphere() {
         const promptCompletion = await websim.chat.completions.create({
             messages: [{
                 role: "system",
-                content: `You are a creative assistant that generates vivid, concise prompts for an AI image generator. The prompt should describe a 360-degree equirectangular panoramic fantasy landscape. Focus on creating a unique and epic atmosphere. Respond with only the prompt text and nothing else.`
+                content: `You are a creative assistant that generates vivid, concise prompts for an AI image generator. The prompt should describe a 360-degree seamless equirectangular panoramic fantasy landscape. Focus on creating a unique and epic atmosphere. Respond with only the prompt text and nothing else.`
             }, {
                 role: "user",
                 content: "Generate a new fantasy landscape prompt."
@@ -106,7 +106,8 @@ async function loadImageAndSetupSphere() {
 
         const imageResult = await websim.imageGen({
             prompt: panoramicPrompt,
-            aspect_ratio: "2:1" // Correct parameter for 2:1 aspect ratio
+            width: 2048,
+            height: 1024,
         });
 
         if (!imageResult || !imageResult.url) {
