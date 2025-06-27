@@ -6,6 +6,7 @@ import { stopCreationMusic } from './audio.js';
 let scene, camera, renderer, controls;
 let sphereMesh;
 const keys = {};
+let gameStarted = false; // Control game loop start
 
 const maxRotationAngle = (5 / 9) * Math.PI; // 100 degrees
 const minPolar = (60 * Math.PI) / 180;
@@ -30,8 +31,10 @@ manager.onLoad = () => {
     loaderElement.style.display = 'none';
     uiOverlay.style.display = 'block';
     console.log('Assets loaded, starting game.');
-    gameStarted = true;
-    animate(); // Start the game loop only after everything is loaded
+    if (!gameStarted) {
+        gameStarted = true;
+        animate(); // Start the game loop only after everything is loaded
+    }
 };
 
 manager.onError = (url) => {
@@ -40,6 +43,7 @@ manager.onError = (url) => {
 
 // --- Game Loop ---
 function animate() {
+    if (!gameStarted) return;
     requestAnimationFrame(animate);
 
     // Arrow key controls
@@ -74,25 +78,35 @@ function animate() {
         camera.position.copy(newPosition);
     }
 
-
     if (controls.enableDamping) {
         controls.update();
     }
     renderer.render(scene, camera);
 }
 
-
 async function loadImageAndSetupSphere() {
     const loaderElement = document.getElementById('loader');
     try {
-        loaderElement.querySelector('p').textContent = 'Generating panoramic image, this may take a moment...';
+        loaderElement.querySelector('p').textContent = 'Conjuring a vision for a new realm...';
         loaderElement.style.display = 'flex';
 
+        // Use AI to generate a creative prompt for the panoramic background
+        const promptCompletion = await websim.chat.completions.create({
+            messages: [{
+                role: "system",
+                content: `You are a creative assistant that generates vivid, concise prompts for an AI image generator. The prompt should describe a 360-degree equirectangular panoramic fantasy landscape. Focus on creating a unique and epic atmosphere. Respond with only the prompt text and nothing else.`
+            }, {
+                role: "user",
+                content: "Generate a new fantasy landscape prompt."
+            }]
+        });
+        const panoramicPrompt = promptCompletion.content;
+
+        loaderElement.querySelector('p').textContent = 'Generating panoramic image, this may take a moment...';
+
         const imageResult = await websim.imageGen({
-            prompt: "A breathtaking, highly detailed, seamless 360-degree equirectangular panoramic image of a beautiful and serene landscape. Aspect ratio 2:1, fantasy style.",
-            width: 2048,
-            height: 1024,
-            aspect_ratio: "2:1"
+            prompt: panoramicPrompt,
+            aspect_ratio: "2:1" // Correct parameter for 2:1 aspect ratio
         });
 
         if (!imageResult || !imageResult.url) {
@@ -100,22 +114,24 @@ async function loadImageAndSetupSphere() {
         }
 
         loaderElement.querySelector('p').textContent = 'Loading image texture...';
-
-        const textureLoader = new THREE.TextureLoader();
-        const texture = await textureLoader.loadAsync(imageResult.url);
-
-        texture.mapping = THREE.EquirectangularReflectionMapping;
-
-        const geometry = new THREE.SphereGeometry(50, 60, 40);
-        const material = new THREE.MeshBasicMaterial({ map: texture, side: THREE.BackSide });
-
-        sphereMesh = new THREE.Mesh(geometry, material);
-        scene.add(sphereMesh);
-
-        sphereMesh.rotation.y = (2 / 4) * Math.PI;
-
-        loaderElement.style.display = 'none';
-        document.getElementById('ui-overlay').style.display = 'block';
+        
+        // Wrap texture loading in a promise to await its completion
+        await new Promise((resolve, reject) => {
+            textureLoader.load(
+                imageResult.url,
+                (texture) => { // onLoad
+                    texture.mapping = THREE.EquirectangularReflectionMapping;
+                    const geometry = new THREE.SphereGeometry(50, 60, 40);
+                    const material = new THREE.MeshBasicMaterial({ map: texture, side: THREE.BackSide });
+                    sphereMesh = new THREE.Mesh(geometry, material);
+                    scene.add(sphereMesh);
+                    sphereMesh.rotation.y = (2 / 4) * Math.PI;
+                    resolve();
+                },
+                undefined, // onProgress
+                (err) => reject(err) // onError
+            );
+        });
 
     } catch (error) {
         console.error("Error in loadImageAndSetupSphere:", error);
@@ -123,6 +139,7 @@ async function loadImageAndSetupSphere() {
         const errPre = document.createElement('pre');
         errPre.textContent = error.message ? error.message : JSON.stringify(error, null, 2);
         loaderElement.appendChild(errPre);
+        throw error; // Re-throw to be caught by initGame
     }
 }
 
@@ -172,8 +189,13 @@ export async function initGame(characterData) {
     controls.minPolarAngle = minPolar;
     controls.maxPolarAngle = maxPolar;
 
-    // Load image and set up the sphere
-    await loadImageAndSetupSphere();
+    // Load image and set up the sphere. Errors will be caught and displayed.
+    try {
+        await loadImageAndSetupSphere();
+    } catch (e) {
+        console.error("Halting game initialization due to scene setup failure.");
+        return; // Stop if the background couldn't be loaded
+    }
 
     // Event Listeners
     window.addEventListener('resize', onWindowResize, false);
@@ -183,6 +205,5 @@ export async function initGame(characterData) {
     });
     document.addEventListener('keyup', (event) => (keys[event.key.toLowerCase()] = false));
 
-    // Start animation loop
-    animate();
+    // Animation loop is started by the LoadingManager when the texture is loaded.
 }
