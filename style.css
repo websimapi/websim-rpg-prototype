@@ -110,6 +110,30 @@ canvas {
     pointer-events: none; /* Allows clicks to pass through to the game */
 }
 
+#joystick-container {
+    position: absolute;
+    bottom: 30px;
+    left: 30px;
+    width: 120px;
+    height: 120px;
+    background-color: rgba(128, 128, 128, 0.3);
+    border-radius: 50%;
+    z-index: 20;
+    pointer-events: all;
+}
+
+#joystick-nub {
+    position: absolute;
+    width: 60px;
+    height: 60px;
+    background-color: rgba(200, 200, 200, 0.5);
+    border-radius: 50%;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    transition: transform 0.1s;
+}
+
 #chat-wrapper {
     position: absolute;
     bottom: 15px;
@@ -410,5 +434,27 @@ canvas {
 
     .logo {
         height: 35px;
+    }
+
+    #chat-wrapper {
+        left: 0;
+        bottom: 0;
+        width: 100%;
+        padding: 10px;
+    }
+    #chat-window {
+        max-width: 100%;
+        margin-bottom: 0;
+    }
+
+    #joystick-container {
+        width: 150px;
+        height: 150px;
+        bottom: 10px;
+        left: 10px;
+    }
+    #joystick-nub {
+        width: 70px;
+        height: 70px;
     }
 }

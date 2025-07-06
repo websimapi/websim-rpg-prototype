@@ -28,8 +28,15 @@ const maxZoomDistance = 40;
 let raycaster = new THREE.Raycaster();
 let mouse = new THREE.Vector2();
 
+// Touch state
+let joystickActive = false;
+let joystickVector = new THREE.Vector2();
+let cameraTouchIdentifier = null;
+let initialPinchDistance = 0;
+let isTouchDevice = false;
+
 function onMouseClick(event) {
-    if (chatInputActive) return;
+    if (chatInputActive || isTouchDevice) return; // Disable click-to-move on touch devices
 
     // Prevent click-to-move if the click is inside the chat UI.
     const chatWrapper = document.getElementById('chat-wrapper');
@@ -68,6 +75,106 @@ function onMouseWheel(event) {
     cameraDistance = Math.max(minZoomDistance, Math.min(maxZoomDistance, cameraDistance));
 }
 
+// --- Touch Handlers ---
+function onTouchStart(event) {
+    event.preventDefault();
+    const joystickContainer = document.getElementById('joystick-container');
+
+    for (const touch of event.changedTouches) {
+        // Handle Joystick Touch
+        if (joystickContainer.contains(touch.target)) {
+            joystickActive = true;
+            updateJoystick(touch);
+            continue;
+        }
+
+        // Handle Camera Touch (only if not already controlling camera)
+        if (cameraTouchIdentifier === null) {
+            cameraTouchIdentifier = touch.identifier;
+        }
+    }
+
+    // Handle Pinch-to-Zoom
+    if (event.touches.length === 2) {
+        const dx = event.touches[0].clientX - event.touches[1].clientX;
+        const dy = event.touches[0].clientY - event.touches[1].clientY;
+        initialPinchDistance = Math.sqrt(dx * dx + dy * dy);
+    }
+}
+
+function onTouchMove(event) {
+    event.preventDefault();
+    
+    for (const touch of event.changedTouches) {
+        // Handle Joystick
+        if (joystickActive && joystickContainer.contains(touch.target)) {
+            updateJoystick(touch);
+        }
+
+        // Handle Camera
+        if (touch.identifier === cameraTouchIdentifier) {
+            cameraAzimuthAngle -= touch.movementX * 0.005;
+            cameraPitchAngle -= touch.movementY * 0.005;
+            cameraPitchAngle = Math.max(minPitchAngle, Math.min(maxPitchAngle, cameraPitchAngle));
+        }
+    }
+
+    // Handle Pinch-to-Zoom
+    if (event.touches.length === 2) {
+        const dx = event.touches[0].clientX - event.touches[1].clientX;
+        const dy = event.touches[0].clientY - event.touches[1].clientY;
+        const currentPinchDistance = Math.sqrt(dx * dx + dy * dy);
+        const deltaDistance = initialPinchDistance - currentPinchDistance;
+
+        cameraDistance += deltaDistance * 0.1;
+        cameraDistance = Math.max(minZoomDistance, Math.min(maxZoomDistance, cameraDistance));
+        initialPinchDistance = currentPinchDistance;
+    }
+}
+
+function onTouchEnd(event) {
+    event.preventDefault();
+
+    for (const touch of event.changedTouches) {
+        // Reset Joystick
+        if (joystickActive && joystickContainer.contains(touch.target)) {
+            joystickActive = false;
+            joystickVector.set(0, 0);
+            const nub = document.getElementById('joystick-nub');
+            nub.style.transform = `translate(0px, 0px)`;
+        }
+
+        // Reset Camera Touch
+        if (touch.identifier === cameraTouchIdentifier) {
+            cameraTouchIdentifier = null;
+        }
+    }
+}
+
+function updateJoystick(touch) {
+    const container = document.getElementById('joystick-container');
+    const nub = document.getElementById('joystick-nub');
+    const rect = container.getBoundingClientRect();
+    const centerX = rect.left + rect.width / 2;
+    const centerY = rect.top + rect.height / 2;
+
+    let x = touch.clientX - centerX;
+    let y = touch.clientY - centerY;
+
+    const distance = Math.sqrt(x * x + y * y);
+    const maxDistance = rect.width / 2;
+
+    if (distance > maxDistance) {
+        x = (x / distance) * maxDistance;
+        y = (y / distance) * maxDistance;
+    }
+
+    nub.style.transform = `translate(${x}px, ${y}px)`;
+
+    joystickVector.x = x / maxDistance;
+    joystickVector.y = y / maxDistance;
+}
+
 export function updatePlayer(deltaTime) {
     const previousPosition = player.position.clone();
 
@@ -80,6 +187,17 @@ export function updatePlayer(deltaTime) {
         if (keys['s']) playerVelocity.z += 1;
         if (keys['a']) playerVelocity.x -= 1;
         if (keys['d']) playerVelocity.x += 1;
+
+        if (playerVelocity.lengthSq() > 0) {
+            playerVelocity.applyAxisAngle(new THREE.Vector3(0, 1, 0), cameraAzimuthAngle);
+            playerVelocity.normalize().multiplyScalar(playerSpeed * deltaTime);
+            player.position.add(playerVelocity);
+        }
+    }
+    // --- Handle Joystick Movement ---
+    else if (joystickActive) {
+        targetPosition = null;
+        playerVelocity.set(-joystickVector.x, 0, -joystickVector.y);
 
         if (playerVelocity.lengthSq() > 0) {
             playerVelocity.applyAxisAngle(new THREE.Vector3(0, 1, 0), cameraAzimuthAngle);
@@ -138,6 +256,7 @@ export function updatePlayer(deltaTime) {
 export function createPlayerController(characterData, initialCamera, gameGround) {
     camera = initialCamera;
     ground = gameGround;
+    isTouchDevice = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
 
     const textureLoader = new THREE.TextureLoader();
     const playerTexture = textureLoader.load(characterData.imageUrl);
@@ -148,8 +267,19 @@ export function createPlayerController(characterData, initialCamera, gameGround)
     player.position.y = playerSize / 2;
 
     const gameContainer = document.getElementById('game-container');
-    gameContainer.addEventListener('click', onMouseClick, false);
-    gameContainer.addEventListener('wheel', onMouseWheel, { passive: false });
+    const joystickContainer = document.getElementById('joystick-container');
+
+    // Add event listeners based on device type
+    if (isTouchDevice) {
+        gameContainer.addEventListener('touchstart', onTouchStart, { passive: false });
+        gameContainer.addEventListener('touchmove', onTouchMove, { passive: false });
+        gameContainer.addEventListener('touchend', onTouchEnd, { passive: false });
+        gameContainer.addEventListener('touchcancel', onTouchEnd, { passive: false });
+        joystickContainer.style.display = 'block';
+    } else {
+        gameContainer.addEventListener('click', onMouseClick, false);
+        gameContainer.addEventListener('wheel', onMouseWheel, { passive: false });
+    }
 
     document.addEventListener('keydown', (event) => {
         if (chatInputActive && event.key === 'Escape') {

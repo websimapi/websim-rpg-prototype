@@ -328,3 +328,42 @@
         height: auto;
     }
 }
+
+@media (max-width: 768px) {
+    .creation-container {
+        padding: 1rem;
+        max-height: calc(100vh - 80px); /* Adjust for smaller screens */
+        overflow-y: auto;
+    }
+    #character-creation-form {
+        display: flex;
+        flex-direction: column;
+        gap: 1.5rem;
+    }
+    #finalize-column {
+        order: 1; /* Preview at the top */
+    }
+    #vocation-column {
+        order: 2; /* Race/Class after */
+    }
+    #appearance-column {
+        order: 3; /* Name/Appearance last */
+    }
+
+    .character-card {
+        flex: 0 0 100px;
+        height: 100px;
+    }
+    #create-character-btn {
+        margin-top: 1rem;
+    }
+    
+    #prompt-display {
+        width: 240px;
+    }
+
+    .existing-characters-header {
+        flex-direction: column;
+        align-items: stretch;
+    }
+}
