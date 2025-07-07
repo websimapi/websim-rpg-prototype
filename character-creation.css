@@ -2,15 +2,15 @@
 
 #character-creation-screen {
     width: 100%;
-    height: 100%;
+    min-height: 100vh; /* Use vh to fill viewport height at minimum */
     display: flex;
-    align-items: center;
+    align-items: center; /* This centers the content vertically if it's shorter than the viewport */
     justify-content: center;
-    padding: 1rem;
-    padding-top: 70px; /* Account for header */
+    padding: 2rem 1rem;
+    padding-top: 90px; /* 70px header + 20px buffer */
     background: url('/background.png') no-repeat center center/cover;
+    background-attachment: fixed; /* Keep background fixed during scroll */
     position: relative;
-    overflow: hidden;
 }
 
 #character-creation-screen::before {
@@ -34,7 +34,6 @@
     box-shadow: 0 10px 30px rgba(0,0,0,0.5);
     max-width: 1300px;
     width: 100%;
-    max-height: calc(100vh - 90px); /* 70px top padding + 20px buffer */
     display: flex;
     flex-direction: column;
 }
@@ -330,10 +329,13 @@
 }
 
 @media (max-width: 768px) {
+    #character-creation-screen {
+        align-items: flex-start; /* Align to top for scrolling */
+    }
+
     .creation-container {
         padding: 1rem;
-        max-height: calc(100vh - 80px); /* Adjust for smaller screens */
-        overflow-y: auto;
+        /* max-height and overflow-y are removed to allow page scroll */
     }
     #character-creation-form {
         display: flex;

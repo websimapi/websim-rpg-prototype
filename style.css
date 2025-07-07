@@ -19,6 +19,10 @@
 html, body {
     width: 100%;
     height: 100%;
+    overflow-x: hidden; /* Prevent horizontal scroll, allow vertical */
+}
+
+body.game-active {
     overflow: hidden;
 }
 

@@ -32,6 +32,7 @@ function onWindowResize() {
 
 // --- Initialization ---
 export async function initGame(characterData) {
+    document.body.classList.add('game-active');
     stopCreationMusic();
     
     document.getElementById('character-creation-screen').style.display = 'none';

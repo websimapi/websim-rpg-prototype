@@ -1,3 +1,4 @@
+// No changes were specified in the plan, so the code remains the same.
 export async function generateCharacterImage(data, existingCharacter) {
     const { race, class: charClass, gender, hairColor, eyeColor, skinColor, topColor, bottomColor, topPattern, bottomPattern } = data;
 
